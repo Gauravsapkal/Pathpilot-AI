@@ -76,3 +76,38 @@ def test_database_url_normalizes_paas_postgres_schemes() -> None:
     assert s1.database_url == "postgresql+psycopg://user:pass@host:5432/db"
     assert s2.database_url == "postgresql+psycopg://user:pass@host:5432/db"
     assert s3.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+
+
+def test_resend_email_transport_dispatches_via_https(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import email_service
+
+    captured: dict[str, object] = {}
+
+    class _DummyResponse:
+        status_code = 200
+
+    def _fake_post(url: str, **kwargs: object) -> _DummyResponse:
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return _DummyResponse()
+
+    monkeypatch.setattr(
+        email_service,
+        "get_settings",
+        lambda: Settings(
+            email_transport="resend",
+            resend_api_key="re_test_123",
+            email_from="noreply@pathpilot.local",
+        ),
+    )
+    monkeypatch.setattr(email_service.httpx, "post", _fake_post)
+
+    email_service.send_transactional_email(
+        "student@example.edu",
+        "Verify",
+        "Click below",
+        "https://example.com/verify?token=abc",
+    )
+    assert captured["url"] == "https://api.resend.com/emails"
+    sent_json = captured["kwargs"]["json"]  # type: ignore[index]
+    assert sent_json["to"] == ["student@example.edu"]

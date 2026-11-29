@@ -2,6 +2,8 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
+import httpx
+
 from app.core.config import get_settings
 
 logger = logging.getLogger("pathpilot.email")
@@ -41,6 +43,37 @@ def send_transactional_email(to_email: str, subject: str, body_text: str, action
         except Exception as exc:
             logger.error(
                 "SMTP delivery failed",
+                extra={"extra_data": {"recipient": to_email, "error": str(exc)}},
+            )
+        return
+
+    if settings.email_transport == "resend":
+        if not settings.resend_api_key:
+            logger.error("Resend transport enabled without RESEND_API_KEY")
+            return
+        try:
+            resp = httpx.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {settings.resend_api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": settings.email_from,
+                    "to": [to_email],
+                    "subject": subject,
+                    "text": f"{body_text}\n\nLink: {action_url}\n",
+                },
+                timeout=8.0,
+            )
+            if resp.status_code >= 400:
+                logger.error(
+                    "Resend API delivery failed",
+                    extra={"extra_data": {"recipient": to_email, "status": resp.status_code}},
+                )
+        except Exception as exc:
+            logger.error(
+                "Resend API delivery error",
                 extra={"extra_data": {"recipient": to_email, "error": str(exc)}},
             )
         return
