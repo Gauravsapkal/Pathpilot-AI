@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.auth import User
 from app.models.profile import Skill, StudentProfile, StudentSkill
+from app.models.roadmap import SkillProgressLog
 from app.schemas.profile import (
     CareerPreferences,
     ExperienceEntry,
@@ -123,6 +124,13 @@ def update_student_profile(
     profile.experience = [item.model_dump() for item in payload.experience]
     profile.career_preferences = payload.career_preferences.model_dump()
 
+    # Capture previous proficiencies so skill additions/upgrades are logged
+    previous_map = {
+        link.skill.slug: link.proficiency
+        for link in profile.skills
+        if link.skill is not None
+    }
+
     # Deduplicate requested skills by slug and resolve canonical Skill records
     profile.skills.clear()
     db.flush()
@@ -142,6 +150,17 @@ def update_student_profile(
             skill = Skill(slug=slug, name=clean_name, category="technical", aliases=[])
             db.add(skill)
             db.flush()
+
+        prev_prof = previous_map.get(slug)
+        if prev_prof != skill_input.proficiency:
+            db.add(
+                SkillProgressLog(
+                    user_id=user.id,
+                    skill_id=skill.id,
+                    previous_proficiency=prev_prof,
+                    new_proficiency=skill_input.proficiency,
+                )
+            )
 
         profile.skills.append(
             StudentSkill(

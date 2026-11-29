@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Phase 5 — Python AI Career Recommendation Engine (Complete — Awaiting Approval for Phase 6)  
+> **Current Phase:** Phase 6 — Skill Gap Analysis and Learning Roadmap (Complete — Awaiting Approval for Phase 7)  
 > **Last Updated:** 2026-11-29
 
 ---
@@ -72,8 +72,8 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 | **Phase 2** | Premium UI/UX & Design System | Phase 1 | **Complete (Approved)** |
 | **Phase 3** | Authentication, Authorization & Student Profiles | Phase 1, Phase 2 | **Complete (Approved)** |
 | **Phase 4** | Career Assessment Engine | Phase 3 | **Complete (Approved)** |
-| **Phase 5** | Python AI Career Recommendation Engine | Phase 3, Phase 4 | **Complete (Awaiting Approval)** |
-| **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | Not Started |
+| **Phase 5** | Python AI Career Recommendation Engine | Phase 3, Phase 4 | **Complete (Approved)** |
+| **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | **Complete (Awaiting Approval)** |
 | **Phase 7** | Real-Time Job Discovery & External Job APIs | Phase 3, Phase 5 | Not Started |
 | **Phase 8** | AI Career Assistant & Resume Analyser | Phase 3, Phase 5, Phase 6 | Not Started |
 | **Phase 9** | Project Recommendations & Employment Prep | Phase 5, Phase 6 | Not Started |
@@ -84,13 +84,14 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Phase 5 Python Career Recommendation Engine (12-career catalogue, deterministic 50/30/20 weighted scoring in Pandas/NumPy/Scikit-learn, experimental offline ML pipeline, feedback collection) is complete and verified via Alembic migration `0004_phase5_careers_rec`, Pytest (`18/18`), and Playwright Chromium E2E (`7/7`).
+- **Current State:** Phase 6 Skill Gap Analysis, Personalized Learning Roadmaps, and Progress Tracking (`learning_resources`, `roadmaps`, `roadmap_milestones`, `roadmap_tasks`, `skill_progress_logs`) is complete and verified via Alembic migration `0005_phase6_skill_gaps_roadmaps`, Pytest (`20/20`), and Playwright Chromium E2E (`8/8`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).
-  - Student profile CRUD (`GET/PUT /api/v1/profiles/me`) with canonical skills and server-computed `completion_pct`.
+  - Student profile CRUD (`GET/PUT /api/v1/profiles/me`) with canonical skills and server-computed `completion_pct` plus skill progression logging (`skill_progress_logs`).
   - Career Assessment Engine (`/api/v1/assessments/*` and `/assessment` UI): 10-question configurable bank, save-and-resume persistence, deterministic domain scoring (`v1.0`), and assessment history.
   - Career Catalogue & Deterministic Recommendation Engine (`/api/v1/careers/*`, `/api/v1/recommendations/*`, `/careers`, `/dashboard`): 12 seeded careers, 50/30/20 weighted match scoring, explainable breakdown, feedback persistence, and isolated experimental ML benchmark pipeline (`app/ml/experimental/`).
+  - Skill Gap Analysis, Personalized Roadmaps & Progress Tracking (`/api/v1/skill-gaps`, `/api/v1/roadmaps/generate`, `/api/v1/roadmaps/me`, `/api/v1/roadmaps/{roadmap_id}`, `/api/v1/roadmaps/{roadmap_id}/tasks/{task_id}`, `/api/v1/progress/me`, `/skill-gaps`, `/roadmap`, `/dashboard`): 1–3 career skill gap comparison, PostgreSQL-persisted milestone roadmaps with verified resources, atomic task completion recalculation, ownership enforcement, and live dashboard metrics.
 - **Documentation Index:**
   - [Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/architecture.md)
   - [Database Schema](file:///e:/GitHub%20Projects/PathpailotAi/docs/database-schema.md)

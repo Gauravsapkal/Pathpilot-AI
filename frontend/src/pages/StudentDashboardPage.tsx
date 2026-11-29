@@ -1,18 +1,44 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpen, Briefcase, CheckCircle2, Compass, Sparkles, Target } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Briefcase,
+  CheckCircle2,
+  Compass,
+  History,
+  Sparkles,
+  Target,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
-import { SkillProgressAreaChart } from "@/components/shared/Charts";
 import { DemoBanner } from "@/components/shared/DemoBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { DEMO_JOBS, DEMO_SKILL_PROGRESS_SERIES } from "@/data/demoData";
+import { DEMO_JOBS } from "@/data/demoData";
 import { apiRequest } from "@/lib/api";
 import { type RecommendationRun } from "@/pages/CareersPage";
 import { type StudentProfileData } from "@/pages/ProfilePage";
+
+interface ProgressSummary {
+  profile_completion_pct: number;
+  skill_count: number;
+  assessment_count: number;
+  latest_assessment_top_domain: string | null;
+  active_roadmap_count: number;
+  average_roadmap_completion_pct: number;
+  completed_tasks_count: number;
+  total_tasks_count: number;
+  completed_projects_count: number;
+  skill_progress_history: Array<{
+    skill_name: string;
+    previous_proficiency: string | null;
+    new_proficiency: string;
+    recorded_at: string;
+  }>;
+}
 
 export function StudentDashboardPage() {
   const queryClient = useQueryClient();
@@ -27,29 +53,38 @@ export function StudentDashboardPage() {
     queryFn: () => apiRequest<RecommendationRun[]>("/recommendations/me"),
   });
 
+  const progressQuery = useQuery({
+    queryKey: ["progress-me"],
+    queryFn: () => apiRequest<ProgressSummary>("/progress/me"),
+  });
+
   const generateMutation = useMutation({
     mutationFn: () =>
       apiRequest<RecommendationRun>("/recommendations/generate", {
         method: "POST",
       }),
     onSuccess: (res) => {
-      queryClient.setQueryData(["recommendations-me"], (prev: { data: RecommendationRun[] } | undefined) => ({
-        data: [res.data, ...(prev?.data ?? [])],
-        meta: res.meta,
-      }));
+      queryClient.setQueryData(
+        ["recommendations-me"],
+        (prev: { data: RecommendationRun[] } | undefined) => ({
+          data: [res.data, ...(prev?.data ?? [])],
+          meta: res.meta,
+        })
+      );
     },
   });
 
   const profile = profileQuery.data?.data;
+  const progress = progressQuery.data?.data;
   const latestRun = recsQuery.data?.data[0] ?? null;
   const topRecommendations = latestRun?.items.slice(0, 3) ?? [];
   const recentJobs = DEMO_JOBS.slice(0, 3);
-  const completionPct = profile?.completion_pct ?? 0;
+  const completionPct = progress?.profile_completion_pct ?? profile?.completion_pct ?? 0;
+  const roadmapPct = progress?.average_roadmap_completion_pct ?? 0;
   const targetRole =
     topRecommendations[0]?.career_title ??
     profile?.career_preferences.target_roles[0] ??
     "Generate Recommendations";
-  const weeklyHours = profile?.career_preferences.weekly_study_hours ?? 8;
 
   return (
     <AppShell title="Student Dashboard" mode="student">
@@ -61,15 +96,20 @@ export function StudentDashboardPage() {
             </p>
             <p className="text-xs text-muted-foreground">
               {profile.institution || "Add your institution in My Profile"} ·{" "}
-              {profile.skills.length} skills saved
+              {progress?.skill_count ?? profile.skills.length} skills ·{" "}
+              {progress?.assessment_count ?? 0} assessments ·{" "}
+              {progress?.completed_projects_count ?? 0} projects
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link to="/assessment">Career Assessment</Link>
+              <Link to="/skill-gaps">Skill Gaps</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/roadmap">Roadmaps</Link>
             </Button>
             <Button asChild size="sm" variant="accent">
-              <Link to="/profile">Edit Student Profile</Link>
+              <Link to="/profile">Edit Profile</Link>
             </Button>
           </div>
         </div>
@@ -106,7 +146,7 @@ export function StudentDashboardPage() {
             <p className="text-xs text-muted-foreground">
               {topRecommendations[0]
                 ? `Deterministic score: ${topRecommendations[0].total_score}%`
-                : `Saved skills: ${profile?.skills.length ?? 0}`}
+                : `Top domain: ${progress?.latest_assessment_top_domain ?? "Not assessed"}`}
             </p>
             <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
               <Link to="/careers">Explore career catalog</Link>
@@ -117,16 +157,18 @@ export function StudentDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Weekly Study Goal</span>
+              <span>Roadmap Progress</span>
               <BookOpen className="h-4 w-4 text-purple-600" aria-hidden="true" />
             </CardDescription>
             <CardTitle className="font-display text-2xl font-extrabold">
-              {weeklyHours} hrs/wk
+              {roadmapPct}%
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Interactive learning roadmaps connect in Phase 6.
+            <Progress value={roadmapPct} label="Roadmap progress" />
+            <p className="mt-2 text-xs text-muted-foreground">
+              {progress?.completed_tasks_count ?? 0} of {progress?.total_tasks_count ?? 0} tasks
+              completed
             </p>
           </CardContent>
         </Card>
@@ -215,20 +257,53 @@ export function StudentDashboardPage() {
         <Card className="lg:col-span-6">
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
-              <CardTitle>Skill Readiness Progression</CardTitle>
-              <CardDescription>Sample weekly trend (Demo Preview Chart)</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                Skill Development History
+              </CardTitle>
+              <CardDescription>Live log of skills added or upgraded in PostgreSQL</CardDescription>
             </div>
-            <Badge variant="demo">Demo Chart</Badge>
+            <Badge variant="success">Live DB</Badge>
           </CardHeader>
-          <CardContent>
-            <SkillProgressAreaChart data={DEMO_SKILL_PROGRESS_SERIES} />
+          <CardContent className="space-y-2.5">
+            {!progress || progress.skill_progress_history.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                <p className="text-sm font-medium text-foreground">No skill updates logged yet</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Add or upgrade skills in{" "}
+                  <Link to="/profile" className="font-semibold text-indigo-600 underline">
+                    My Profile
+                  </Link>{" "}
+                  to track your skill growth history.
+                </p>
+              </div>
+            ) : (
+              progress.skill_progress_history.slice(0, 5).map((entry, idx) => (
+                <div
+                  key={`${entry.skill_name}-${idx}`}
+                  className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">{entry.skill_name}</p>
+                    <p className="text-xs capitalize text-muted-foreground">
+                      {entry.previous_proficiency
+                        ? `${entry.previous_proficiency} → ${entry.new_proficiency}`
+                        : `Added at ${entry.new_proficiency}`}
+                    </p>
+                  </div>
+                  <Badge variant="default" className="capitalize">
+                    {entry.new_proficiency}
+                  </Badge>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
 
       <DemoBanner
         title="Job Discovery Shell Preview (Phase 7)"
-        description="Your profile and career recommendations above are computed live in PostgreSQL/Python. Job feed cards below remain sample placeholders until Phase 7."
+        description="Your profile, recommendations, roadmaps, and skill history above are derived from PostgreSQL. Job feed cards below remain sample placeholders until Phase 7."
       />
 
       <Card>

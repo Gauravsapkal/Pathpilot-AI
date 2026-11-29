@@ -360,9 +360,20 @@ export function CareersPage() {
             <Button type="button" variant="outline" onClick={() => setSelectedSlug(null)}>
               Close
             </Button>
-            <Button asChild variant="accent">
-              <Link to="/jobs">Find Related Jobs</Link>
-            </Button>
+            {selectedSlug ? (
+              <>
+                <Button asChild variant="secondary">
+                  <Link to={`/skill-gaps?career=${encodeURIComponent(selectedSlug)}`}>
+                    Analyze Skill Gaps
+                  </Link>
+                </Button>
+                <Button asChild variant="accent">
+                  <Link to={`/roadmap?career=${encodeURIComponent(selectedSlug)}`}>
+                    Build Roadmap
+                  </Link>
+                </Button>
+              </>
+            ) : null}
           </>
         }
       >

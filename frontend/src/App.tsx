@@ -13,7 +13,9 @@ import { LoginPage } from "@/pages/LoginPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { RoadmapPage } from "@/pages/RoadmapPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { SkillGapsPage } from "@/pages/SkillGapsPage";
 import { StudentDashboardPage } from "@/pages/StudentDashboardPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 
@@ -67,6 +69,26 @@ export function App() {
                 <RequireAuth>
                   <RequireVerified>
                     <AssessmentPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/skill-gaps"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <SkillGapsPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/roadmap"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <RoadmapPage />
                   </RequireVerified>
                 </RequireAuth>
               }

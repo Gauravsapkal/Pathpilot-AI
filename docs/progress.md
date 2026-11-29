@@ -15,50 +15,55 @@
 ## Phase 4 — Career Assessment Engine
 **Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `e7e65e0`
 
+## Phase 5 — Python AI Career Recommendation Engine
+**Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `cb08043`
+
 ---
 
-## Phase 5 — Python AI Career Recommendation Engine
-**Status:** Complete (Awaiting User Approval to Begin Phase 6)  
+## Phase 6 — Skill Gap Analysis and Learning Roadmap
+**Status:** Complete (Awaiting User Approval to Begin Phase 7)  
 **Date:** 2026-11-29
 
 ### 1. Files Created / Modified
-- **Dependencies, Models & Migration:**
-  - [pyproject.toml](file:///e:/GitHub%20Projects/PathpailotAi/backend/pyproject.toml) (`pandas`, `numpy`, `scikit-learn`)
-  - [career.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/career.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
-  - [0004_phase5_careers_recommendations.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0004_phase5_careers_recommendations.py)
-- **Recommendation Engine, Experimental ML Pipeline & 12-Career Seed:**
-  - [recommender.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/ml/recommender.py) (Pandas + NumPy + Scikit-learn `cosine_similarity` deterministic 50/30/20 weighted scoring)
-  - [career_classifier.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/ml/experimental/career_classifier.py) (Isolated offline Scikit-learn `StratifiedKFold` experimental pipeline)
-  - [career_seed.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/career_seed.py) (12 curated careers + concurrency-safe seeding)
-  - [assessment_seed.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/assessment_seed.py) (concurrency-safe seeding guard)
-- **Schemas, Services, Routers & Tests:**
-  - [career.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/career.py), [career_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/career_service.py)
-  - [careers.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/careers.py), [recommendations.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/recommendations.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
-  - [test_recommendations.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_recommendations.py)
-- **Frontend Integration & E2E Tests:**
-  - [CareersPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/CareersPage.tsx), [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx), [AssessmentPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AssessmentPage.tsx)
-  - [phase2-design.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase2-design.spec.ts), [phase5-recommendations.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase5-recommendations.spec.ts)
+- **Models & Migration:**
+  - [roadmap.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/roadmap.py) (`LearningResource`, `Roadmap`, `RoadmapMilestone`, `RoadmapTask`, `SkillProgressLog`)
+  - [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
+  - [0005_phase6_skill_gaps_roadmaps.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0005_phase6_skill_gaps_roadmaps.py)
+- **Schemas, Services, Routers & Backend Tests:**
+  - [roadmap.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/roadmap.py)
+  - [roadmap_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/roadmap_service.py) (skill gap analysis across 1–3 careers, personalized roadmap generation using student skills & `weekly_hours`, atomic task toggle & milestone/completion recalculation, owner checks, `GET /api/v1/progress/me`)
+  - [profile_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/profile_service.py) (logs skill additions and proficiency upgrades to `skill_progress_logs`)
+  - [roadmaps.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/roadmaps.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
+  - [test_roadmaps.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_roadmaps.py)
+- **Frontend Pages, Navigation & E2E Tests:**
+  - [SkillGapsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/SkillGapsPage.tsx) (`/skill-gaps`)
+  - [RoadmapPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RoadmapPage.tsx) (`/roadmap`, with optimistic task completion & rollback)
+  - [CareersPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/CareersPage.tsx) (added "Analyze Skill Gaps" & "Build Roadmap" links)
+  - [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx) (live `GET /api/v1/progress/me` KPIs & Skill Development History)
+  - [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
+  - [phase6-roadmaps.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase6-roadmaps.spec.ts)
 
 ### 2. Database Changes
-- Applied Alembic migration `0004_phase5_careers_rec` to PostgreSQL 16, adding tables: `careers`, `career_skills`, `recommendation_runs`, `recommendation_items`, `recommendation_feedback` (total `19` tables in PostgreSQL).
+- Applied Alembic migration `0005_phase6_skill_gaps_roadmaps` to PostgreSQL 16, adding tables: `learning_resources`, `roadmaps`, `roadmap_milestones`, `roadmap_tasks`, `skill_progress_logs` (total `24` tables in PostgreSQL).
 
 ### 3. API Endpoints Implemented
-- `GET /api/v1/careers` (Public/Auth searchable & filterable paginated 12-career catalogue)
-- `GET /api/v1/careers/{career_id}` (UUID or slug lookup with responsibilities, skills, resources, projects, and related careers)
-- `POST /api/v1/recommendations/generate` (Verified Student — runs deterministic 50/30/20 weighted scoring & persists snapshot)
-- `GET /api/v1/recommendations/me` (Verified Student — recommendation run history)
-- `POST /api/v1/recommendations/feedback` (Verified Student — owner-checked rating/feedback)
+- `GET /api/v1/skill-gaps` (Verified Student — multi-career skill gap comparison for 1–3 careers)
+- `POST /api/v1/roadmaps/generate` (Verified Student — personalized roadmap generation persisted in PostgreSQL)
+- `GET /api/v1/roadmaps/me` (Verified Student — list student's saved roadmaps with milestones and tasks)
+- `GET /api/v1/roadmaps/{roadmap_id}` (Verified Student — owner-checked roadmap detail)
+- `PATCH /api/v1/roadmaps/{roadmap_id}/tasks/{task_id}` (Verified Student — toggle completion & atomically recalculate milestone status and `completion_pct`)
+- `GET /api/v1/progress/me` (Verified Student — derived roadmap KPIs, active roadmap progress, and skill history)
 
 ### 4. Environment Variables
-- No new environment variables introduced in Phase 5.
+- No new environment variables introduced in Phase 6.
 
 ### 5. Tests Executed & Results
 - `ruff check .` (backend): **Passed** (`0` errors).
-- `mypy app` (backend): **Passed** (`46` source files, `0` errors).
-- `pytest -v` (backend): **Passed (`18/18`)** (`5` health + `7` auth/profile + `2` assessment + `4` Phase 5 tests covering 12-career seed, deterministic 50/30/20 scoring, reproducibility, sparse profiles, feedback ownership, and offline experimental CV metrics).
-- `alembic upgrade head` in Docker PostgreSQL: **Passed** (`0004_phase5_careers_rec`, `19` tables confirmed).
+- `mypy app` (backend): **Passed** (`50` source files, `0` errors).
+- `pytest -v` (backend): **Passed (`20/20`)** (Phases 1–5 tests + `2` Phase 6 tests covering multi-career skill gap classification, roadmap generation, task toggle recalculation, progress summary, and cross-user ownership denial).
+- `alembic upgrade head` in Docker PostgreSQL: **Passed** (`0005_phase6_skill_gaps_roadmaps`, `24` tables confirmed).
 - `npm run lint`, `npm run typecheck`, `npm run build` (frontend): **Passed** (`0` errors, `0` warnings).
-- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`7/7`)** — including [phase5-recommendations.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase5-recommendations.spec.ts) verifying live recommendation generation, explainable modal inspection, `5/5` feedback persistence, and dashboard sync.
+- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`8/8`, `33.9s`)** — including [phase6-roadmaps.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase6-roadmaps.spec.ts) verifying skill gap comparison, personalized roadmap generation, task completion toggle, and persistence across logout/login.
 
 ### 6. Unresolved Issues
 - None.
@@ -81,4 +86,4 @@ npm run test:e2e
 ```
 
 ### 8. Next Action
-- **Awaiting explicit user approval of Phase 5 before starting Phase 6 — Skill Gap Analysis and Learning Roadmap.**
+- **Awaiting explicit user approval of Phase 6 before starting Phase 7 — Real-Time Job Discovery and External Job APIs.**

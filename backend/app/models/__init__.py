@@ -20,6 +20,13 @@ from app.models.career import (
     RecommendationRun,
 )
 from app.models.profile import Skill, StudentProfile, StudentSkill
+from app.models.roadmap import (
+    LearningResource,
+    Roadmap,
+    RoadmapMilestone,
+    RoadmapTask,
+    SkillProgressLog,
+)
 from app.models.system import PlatformMetadata
 
 __all__ = [
@@ -32,13 +39,18 @@ __all__ = [
     "Career",
     "CareerSkill",
     "EmailVerificationToken",
+    "LearningResource",
     "PasswordResetToken",
     "PlatformMetadata",
     "RecommendationFeedback",
     "RecommendationItem",
     "RecommendationRun",
     "RefreshToken",
+    "Roadmap",
+    "RoadmapMilestone",
+    "RoadmapTask",
     "Skill",
+    "SkillProgressLog",
     "StudentProfile",
     "StudentSkill",
     "User",
