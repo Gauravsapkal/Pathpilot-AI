@@ -1,6 +1,7 @@
 import {
   Activity,
   Briefcase,
+  ClipboardCheck,
   Compass,
   LayoutDashboard,
   Settings,
@@ -25,6 +26,7 @@ interface SidebarProps {
 const STUDENT_NAV = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "My Profile", to: "/profile", icon: UserCircle },
+  { label: "Career Assessment", to: "/assessment", icon: ClipboardCheck },
   { label: "Explore Careers", to: "/careers", icon: Compass },
   { label: "Job Discovery", to: "/jobs", icon: Briefcase },
   { label: "Settings", to: "/settings", icon: Settings },

@@ -43,9 +43,14 @@ export function StudentDashboardPage() {
               {profile.skills.length} skills saved
             </p>
           </div>
-          <Button asChild size="sm" variant="accent">
-            <Link to="/profile">Edit Student Profile</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link to="/assessment">Career Assessment</Link>
+            </Button>
+            <Button asChild size="sm" variant="accent">
+              <Link to="/profile">Edit Student Profile</Link>
+            </Button>
+          </div>
         </div>
       ) : null}
 

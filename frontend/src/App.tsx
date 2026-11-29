@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth, RequireRole, RequireVerified } from "@/components/shared/RouteGuards";
 import { AuthProvider } from "@/lib/auth";
 import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
+import { AssessmentPage } from "@/pages/AssessmentPage";
 import { CareersPage } from "@/pages/CareersPage";
 import { HealthPage } from "@/pages/HealthPage";
 import { JobsPage } from "@/pages/JobsPage";
@@ -56,6 +57,16 @@ export function App() {
                 <RequireAuth>
                   <RequireVerified>
                     <ProfilePage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/assessment"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <AssessmentPage />
                   </RequireVerified>
                 </RequireAuth>
               }
