@@ -21,65 +21,61 @@
 ## Phase 6 — Skill Gap Analysis and Learning Roadmap
 **Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `415ee78`
 
+## Phase 7 — Real-Time Job Discovery and External Job APIs
+**Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `8ad8678`
+
 ---
 
-## Phase 7 — Real-Time Job Discovery and External Job APIs
-**Status:** Complete (Awaiting User Approval to Begin Phase 8)  
+## Phase 8 — AI Career Assistant and Resume Analyser
+**Status:** Complete (Awaiting User Approval to Begin Phase 9)  
 **Date:** 2026-11-29
 
 ### 1. Files Created / Modified
-- **Dependencies, Infrastructure, Config & CLI:**
-  - [pyproject.toml](file:///e:/GitHub%20Projects/PathpailotAi/backend/pyproject.toml) (`httpx`, `celery[redis]`)
-  - [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py) (Celery, Adzuna, sync interval & expiry settings)
-  - [docker-compose.yml](file:///e:/GitHub%20Projects/PathpailotAi/docker-compose.yml) (added `celery_worker` and `celery_beat` services plus broker/Adzuna env vars)
-  - [cli.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/cli.py) (`sync-jobs` CLI command)
+- **Dependencies, Configuration & Infrastructure:**
+  - [pyproject.toml](file:///e:/GitHub%20Projects/PathpailotAi/backend/pyproject.toml) (`python-multipart`, `pymupdf`, `spacy`, `boto3`)
+  - [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py) (LLM provider/keys/models, S3/MinIO config, resume bounds `5 MB` / `12` pages)
+  - [docker-compose.yml](file:///e:/GitHub%20Projects/PathpailotAi/docker-compose.yml) (passed `LLM_*` and `S3_*` env vars to `backend`)
 - **Models & Alembic Migration:**
-  - [job.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/job.py) (`JobSource`, `Job`, `JobSyncLog`, `SavedJob`, `JobView`, `JobApplication`, `JobAlert`)
-  - [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
-  - [0006_phase7_jobs_discovery.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0006_phase7_jobs_discovery.py)
-- **External Provider Adapters, Normalizer & Deduplicator:**
-  - [base.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/base.py) (`BaseJobAdapter`, `NormalizedJobRecord`, `ProviderFetchResult`, 429/5xx backoff)
-  - [himalayas.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/himalayas.py)
-  - [greenhouse.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/greenhouse.py)
-  - [lever.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/lever.py)
-  - [adzuna.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/adzuna.py)
-  - [normalizer.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/normalizer.py) (XSS HTML sanitizer, HTTP(S) URL validator, skill extraction, remote/employment/experience normalization)
-  - [deduplicator.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/deduplicator.py), [registry.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/jobs/registry.py)
-- **Sync Service, Celery Worker, WebSocket Hub, Schemas, Routers & Tests:**
-  - [job_sync_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/job_sync_service.py)
-  - [realtime_hub.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/realtime_hub.py)
-  - [celery_app.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/workers/celery_app.py), [tasks.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/workers/tasks.py)
-  - [job.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/job.py), [job_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/job_service.py)
-  - [jobs.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/jobs.py), [ws.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/ws.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py), [main.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/main.py)
-  - [test_jobs.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_jobs.py)
-- **Frontend UI, WebSocket Provider & E2E Tests:**
-  - [realtime.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/realtime.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
-  - [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx) (live WebSocket notification feed when signed in)
-  - [JobsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/JobsPage.tsx) (live search, filters, explainable match breakdown, saved jobs, manual application tracker, alerts CRUD; preserves clearly labeled public preview shell when logged out)
-  - [phase7-jobs.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase7-jobs.spec.ts)
+  - [ai.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/ai.py) (`AIConversation`, `AIMessage`, `ResumeAnalysis`), exported in [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
+  - [0007_phase8_ai_resumes.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0007_phase8_ai_resumes.py)
+- **Server-Side LLM Abstraction & Private S3 Storage:**
+  - [base.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/llm/base.py), [registry.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/llm/registry.py)
+  - [gemini.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/llm/gemini.py), [openai_compat.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/llm/openai_compat.py), [rules_fallback.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/llm/rules_fallback.py)
+  - [s3.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/integrations/storage/s3.py) (`PrivateObjectStorage`)
+- **Schemas, Services, Routes & Backend Tests:**
+  - [ai.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/ai.py)
+  - [ai_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/ai_service.py), [resume_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/resume_service.py)
+  - [ai.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/ai.py), [ws.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/ws.py) (early DB session release on WS auth), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
+  - [test_ai_and_resumes.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_ai_and_resumes.py)
+- **Frontend Pages, API Client & E2E Tests:**
+  - [api.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/api.ts) (`FormData` content-type pass-through & `204` response handling)
+  - [AssistantPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AssistantPage.tsx) (`/assistant`)
+  - [ResumePage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ResumePage.tsx) (`/resume`)
+  - [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
+  - [phase8-ai-resume.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase8-ai-resume.spec.ts)
 
 ### 2. Database Changes
-- Applied Alembic migration `0006_phase7_jobs_discovery` to PostgreSQL 16, adding tables: `job_sources`, `jobs`, `job_sync_logs`, `saved_jobs`, `job_views`, `job_applications`, `job_alerts` (**31 tables total** in PostgreSQL).
+- Applied Alembic migration `0007_phase8_ai_resumes` to PostgreSQL 16, adding tables: `ai_conversations`, `ai_messages`, `resume_analyses` (**34 tables total** in PostgreSQL).
 
 ### 3. API Endpoints Implemented
-- `GET /api/v1/jobs` (Verified Student — paginated search/filter across PostgreSQL cached jobs)
-- `GET /api/v1/jobs/saved` (Verified Student — student's bookmarked jobs)
-- `GET /api/v1/jobs/{job_id}` (Verified Student — job details, attribution, `JobView` telemetry, explainable match breakdown)
-- `POST /api/v1/jobs/{job_id}/save` & `DELETE /api/v1/jobs/{job_id}/save` (Verified Student — bookmark toggle)
-- `POST /api/v1/applications`, `GET /api/v1/applications/me`, `PATCH /api/v1/applications/{application_id}` (Verified Student / Owner — self-reported manual tracker with WS push)
-- `GET /api/v1/job-alerts`, `POST /api/v1/job-alerts`, `PATCH /api/v1/job-alerts/{alert_id}`, `DELETE /api/v1/job-alerts/{alert_id}` (Verified Student / Owner — alert management)
-- `WS /api/v1/ws/updates` (Authenticated JWT — Redis Pub/Sub real-time notification push)
+- `POST /api/v1/ai/conversations` (Verified Student, rate-limited `20/hr`)
+- `GET /api/v1/ai/conversations` (Verified Student — list threads)
+- `GET /api/v1/ai/conversations/{conversation_id}/messages` (Verified Student / Owner)
+- `POST /api/v1/ai/conversations/{conversation_id}/messages` (Verified Student / Owner, rate-limited `20/hr`, consent-gated + rules fallback)
+- `POST /api/v1/resumes/analyze` (Verified Student, rate-limited `10/hr`, `%PDF-` magic-byte & 5 MB / 12-page validation, PyMuPDF + spaCy extraction, ephemeral default)
+- `GET /api/v1/resumes/analyses` (Verified Student)
+- `DELETE /api/v1/resumes/analyses/{analysis_id}` (Verified Student / Owner, deletes S3 object if stored)
 
 ### 4. Environment Variables
-- Optional / already documented in `.env.example`: `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `ADZUNA_COUNTRY`. Added `JOB_SYNC_INTERVAL_MINUTES` (default `360`) and `JOB_EXPIRY_DAYS` (default `45`) in [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py).
+- Uses `.env.example` keys: `LLM_PROVIDER`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`. Added optional `GEMINI_MODEL`, `OPENAI_MODEL`, `RESUME_MAX_BYTES`, `RESUME_MAX_PAGES` in [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py).
 
 ### 5. Tests Executed & Results
 - `ruff check .` (backend): **Passed** (`0` errors).
-- `mypy app` (backend): **Passed** (`70` source files, `0` errors).
-- `pytest -v` (backend): **Passed (`23/23`)** (Phases 1–6 tests + `3` Phase 7 tests covering HTML/URL sanitization, all 4 adapters with 429 retry/dedup/expiry/sync logs, search matching, saved jobs, owner-checked applications/alerts, and authenticated WebSocket updates).
-- `alembic upgrade head` & live Himalayas CLI sync in Docker: **Passed** (`0006_phase7_jobs_discovery`, `31` tables confirmed; `status=success fetched=20 inserted=20`).
+- `mypy app` (backend): **Passed** (`83` source files, `0` errors).
+- `pytest -v` (backend): **Passed (`25/25`)** (Phases 1–7 + `2` Phase 8 tests verifying AI consent gate, PII stripping, Gemini mocked call + 429 fallback to `rules_demo`, conversation ownership, PDF magic-byte/size validation, PyMuPDF + spaCy extraction, ephemeral default, and delete ownership).
+- `alembic upgrade head` in Docker PostgreSQL: **Passed** (`0007_phase8_ai_resumes`, `34` tables confirmed).
 - `npm run lint`, `npm run typecheck`, `npm run build` (frontend): **Passed** (`0` errors, `0` warnings).
-- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`9/9`, `41.4s`)** — including [phase7-jobs.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase7-jobs.spec.ts) verifying synced job search, live WebSocket notification updates, bookmarking, explainable match breakdown, application tracking, and job alerts.
+- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`10/10`, `51.8s`)** — including [phase8-ai-resume.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase8-ai-resume.spec.ts).
 
 ### 6. Unresolved Issues
 - None.
@@ -88,7 +84,6 @@
 ```bash
 docker compose up -d --build
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend python -m app.cli sync-jobs --source himalayas
 
 # Backend (from backend/)
 .\.venv\Scripts\ruff.exe check .
@@ -103,4 +98,4 @@ npm run test:e2e
 ```
 
 ### 8. Next Action
-- **Awaiting explicit user approval of Phase 7 before starting Phase 8 — AI Career Assistant and Resume Analyser.**
+- **Awaiting explicit user approval of Phase 8 before starting Phase 9 — Project Recommendations and Employment Preparation.**

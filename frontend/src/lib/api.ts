@@ -70,7 +70,7 @@ export async function apiRequest<T>(
     const token = tokenOverride !== undefined ? tokenOverride : getTokenFn();
     const headers = new Headers(customHeaders);
     headers.set("Accept", "application/json");
-    if (rest.body && !headers.has("Content-Type")) {
+    if (rest.body && !(rest.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
     if (token) {
@@ -107,6 +107,13 @@ export async function apiRequest<T>(
       // Non-JSON error body
     }
     throw new ApiError(response.status, errorMessage, errorCode);
+  }
+
+  if (response.status === 204) {
+    return {
+      data: undefined as T,
+      meta: { request_id: response.headers.get("X-Request-ID") ?? "-" },
+    };
   }
 
   return response.json() as Promise<ApiEnvelope<T>>;

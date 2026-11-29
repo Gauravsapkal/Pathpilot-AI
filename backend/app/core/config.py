@@ -56,6 +56,22 @@ class Settings(BaseSettings):
     job_sync_interval_minutes: int = 360
     job_expiry_days: int = 45
 
+    llm_provider: Literal["gemini", "openai_compatible", "rules_demo"] = "rules_demo"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model: str = "gpt-4o-mini"
+
+    s3_endpoint_url: str = ""
+    s3_bucket: str = "pathpilot-private"
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_region: str = "us-east-1"
+
+    resume_max_bytes: int = 5 * 1024 * 1024
+    resume_max_pages: int = 12
+
     @property
     def allowed_origins_list(self) -> list[str]:
         """Parse comma-separated CORS origins while rejecting wildcard with credentials."""

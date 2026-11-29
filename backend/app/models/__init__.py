@@ -1,4 +1,5 @@
 from app.db.base import Base
+from app.models.ai import AIConversation, AIMessage, ResumeAnalysis
 from app.models.assessment import (
     Assessment,
     AssessmentOption,
@@ -39,6 +40,8 @@ from app.models.roadmap import (
 from app.models.system import PlatformMetadata
 
 __all__ = [
+    "AIConversation",
+    "AIMessage",
     "Assessment",
     "AssessmentOption",
     "AssessmentQuestion",
@@ -61,6 +64,7 @@ __all__ = [
     "RecommendationItem",
     "RecommendationRun",
     "RefreshToken",
+    "ResumeAnalysis",
     "Roadmap",
     "RoadmapMilestone",
     "RoadmapTask",

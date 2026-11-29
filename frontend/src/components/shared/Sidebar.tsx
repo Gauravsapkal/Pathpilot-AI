@@ -1,8 +1,10 @@
 import {
   Activity,
+  Bot,
   Briefcase,
   ClipboardCheck,
   Compass,
+  FileText,
   GitCompare,
   Layers,
   LayoutDashboard,
@@ -33,6 +35,8 @@ const STUDENT_NAV = [
   { label: "Skill Gaps", to: "/skill-gaps", icon: GitCompare },
   { label: "Learning Roadmap", to: "/roadmap", icon: Layers },
   { label: "Job Discovery", to: "/jobs", icon: Briefcase },
+  { label: "AI Assistant", to: "/assistant", icon: Bot },
+  { label: "Resume Analyser", to: "/resume", icon: FileText },
   { label: "Settings", to: "/settings", icon: Settings },
   { label: "System Health", to: "/health", icon: Activity },
 ];

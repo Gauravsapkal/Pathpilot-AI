@@ -4,6 +4,7 @@ import jwt
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.auth import User
@@ -35,11 +36,14 @@ async def websocket_updates(
     """Authenticated WebSocket channel pushing job sync and application updates."""
     token = websocket.query_params.get("token")
     user = _authenticate_ws_token(db, token)
-    if user is None:
+    user_id = str(user.id) if user is not None else None
+    # Release DB connection back to pool before holding WebSocket open (except shared test sessions)
+    if get_settings().app_env != "test":
+        db.close()
+    if user_id is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
-    user_id = str(user.id)
     await realtime_hub.connect(user_id, websocket)
     try:
         await websocket.send_json({"type": "connected", "user_id": user_id})

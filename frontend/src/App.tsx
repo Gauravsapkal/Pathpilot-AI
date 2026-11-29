@@ -6,6 +6,7 @@ import { AuthProvider } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
 import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { AssessmentPage } from "@/pages/AssessmentPage";
+import { AssistantPage } from "@/pages/AssistantPage";
 import { CareersPage } from "@/pages/CareersPage";
 import { HealthPage } from "@/pages/HealthPage";
 import { JobsPage } from "@/pages/JobsPage";
@@ -14,6 +15,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { ResumePage } from "@/pages/ResumePage";
 import { RoadmapPage } from "@/pages/RoadmapPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SkillGapsPage } from "@/pages/SkillGapsPage";
@@ -91,6 +93,26 @@ export function App() {
                 <RequireAuth>
                   <RequireVerified>
                     <RoadmapPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/assistant"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <AssistantPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/resume"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <ResumePage />
                   </RequireVerified>
                 </RequireAuth>
               }

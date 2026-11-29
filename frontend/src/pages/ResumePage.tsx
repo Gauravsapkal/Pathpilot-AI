@@ -1,0 +1,382 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, FileText, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
+import * as React from "react";
+
+import { AppShell } from "@/components/shared/AppShell";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Select } from "@/components/ui/select";
+import { ApiError, apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { type CareerSummary } from "@/pages/CareersPage";
+
+interface ResumeAnalysisItem {
+  id: string;
+  file_name: string;
+  target_career_id: string | null;
+  target_career_title: string | null;
+  extracted_skills: string[];
+  extracted_education: string[];
+  extracted_projects: string[];
+  missing_keywords: string[];
+  suggestions: string[];
+  keyword_overlap_pct: number;
+  pdf_retained: boolean;
+  retention_notice: string;
+  methodology_note: string;
+  created_at: string;
+}
+
+export function ResumePage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const [careerSlug, setCareerSlug] = React.useState("data-analyst");
+  const [retainPdf, setRetainPdf] = React.useState(false);
+  const [clientError, setClientError] = React.useState<string | null>(null);
+  const [activeId, setActiveId] = React.useState<string | null>(null);
+
+  const careersQuery = useQuery({
+    queryKey: ["careers-catalog"],
+    queryFn: () => apiRequest<CareerSummary[]>("/careers?page_size=50", { skipAuthRefresh: true }),
+  });
+
+  const analysesQuery = useQuery({
+    queryKey: ["resume-analyses"],
+    queryFn: () => apiRequest<ResumeAnalysisItem[]>("/resumes/analyses"),
+  });
+
+  const analyzeMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedFile) {
+        throw new Error("Please select a PDF resume first");
+      }
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      if (careerSlug) {
+        formData.append("target_career_id", careerSlug);
+      }
+      formData.append("retain_pdf", retainPdf ? "true" : "false");
+      return apiRequest<ResumeAnalysisItem>("/resumes/analyze", {
+        method: "POST",
+        body: formData,
+      });
+    },
+    onSuccess: (res) => {
+      setClientError(null);
+      setSelectedFile(null);
+      setActiveId(res.data.id);
+      void queryClient.invalidateQueries({ queryKey: ["resume-analyses"] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest<void>(`/resumes/analyses/${id}`, { method: "DELETE" }),
+    onSuccess: (_res, deletedId) => {
+      if (activeId === deletedId) {
+        setActiveId(null);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["resume-analyses"] });
+    },
+  });
+
+  const careers = careersQuery.data?.data ?? [];
+  const analyses = analysesQuery.data?.data ?? [];
+  const displayed = analyses.find((a) => a.id === activeId) ?? analyses[0] ?? null;
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setClientError(null);
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setClientError("Selected PDF exceeds the 5 MB limit.");
+      setSelectedFile(null);
+      return;
+    }
+    setSelectedFile(file);
+  };
+
+  return (
+    <AppShell title="Resume Analyser" mode="student">
+      <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+        <div>
+          <p className="font-semibold">Ephemeral PDF Processing by Default</p>
+          <p className="text-xs text-emerald-900/90">
+            Resumes are validated (`%PDF-` signature, max 5 MB), extracted in memory via PyMuPDF +
+            spaCy, and immediately discarded unless you explicitly opt into private storage.
+          </p>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Upload Resume PDF for Skill & Section Analysis</CardTitle>
+          <CardDescription>
+            Compare extracted skills and sections against your target career requirements.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!selectedFile) {
+                setClientError("Please select a valid PDF file before analyzing.");
+                return;
+              }
+              analyzeMutation.mutate();
+            }}
+            className="space-y-4"
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="resume-file">Resume PDF (max 5 MB)</Label>
+                <input
+                  id="resume-file"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleFileChange}
+                  className="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="resume-career">Target career benchmark</Label>
+                <Select
+                  id="resume-career"
+                  value={careerSlug}
+                  onChange={(e) => setCareerSlug(e.target.value)}
+                >
+                  <option value="">General Extraction Only</option>
+                  {careers.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.title}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={retainPdf}
+                disabled={!user?.ai_data_consent}
+                onChange={(e) => setRetainPdf(e.target.checked)}
+              />
+              <span className="text-xs text-muted-foreground">
+                Retain encrypted PDF copy in private object storage (optional; disabled unless AI &
+                Data Consent is enabled in Settings).
+              </span>
+            </label>
+
+            {clientError || analyzeMutation.isError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900"
+              >
+                {clientError ||
+                  (analyzeMutation.error instanceof ApiError
+                    ? analyzeMutation.error.message
+                    : "Resume analysis failed.")}
+              </div>
+            ) : null}
+
+            <Button type="submit" variant="accent" disabled={analyzeMutation.isPending}>
+              <UploadCloud className="h-4 w-4" aria-hidden="true" />
+              {analyzeMutation.isPending ? "Extracting & Analyzing..." : "Analyze Resume PDF"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {analysesQuery.isPending ? (
+        <LoadingState rows={4} />
+      ) : analysesQuery.isError ? (
+        <ErrorState
+          description="Could not load saved resume analyses."
+          onRetry={() => void analysesQuery.refetch()}
+        />
+      ) : analyses.length === 0 ? (
+        <EmptyState
+          icon={<FileText className="h-6 w-6" aria-hidden="true" />}
+          title="No resume analyses yet"
+          description="Upload a text-based PDF resume above to inspect extracted skills, missing keywords, and improvement suggestions."
+        />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-4">
+            <CardHeader>
+              <CardTitle>Analysis History</CardTitle>
+              <CardDescription>Saved structured summaries (PostgreSQL)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {analyses.map((item) => (
+                <div
+                  key={item.id}
+                  className={`flex items-center justify-between gap-2 rounded-xl border p-3 ${
+                    displayed?.id === item.id
+                      ? "border-indigo-600 bg-indigo-50/70"
+                      : "border-border"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveId(item.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {item.file_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.target_career_title ?? "General"} · {item.keyword_overlap_pct}% overlap
+                    </p>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Delete analysis ${item.file_name}`}
+                    disabled={deleteMutation.isPending}
+                    onClick={() => deleteMutation.mutate(item.id)}
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          {displayed ? (
+            <Card className="lg:col-span-8">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>{displayed.file_name}</CardTitle>
+                    <CardDescription>
+                      {displayed.target_career_title
+                        ? `Benchmark: ${displayed.target_career_title}`
+                        : "General skill extraction"}
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant={displayed.pdf_retained ? "purple" : "success"}>
+                      {displayed.pdf_retained ? "Privately Retained" : "Ephemeral (Discarded)"}
+                    </Badge>
+                    <Badge variant="default">
+                      {displayed.keyword_overlap_pct}% Keyword Coverage
+                    </Badge>
+                  </div>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-5">
+                <div>
+                  <Progress
+                    value={displayed.keyword_overlap_pct}
+                    label="Canonical keyword coverage"
+                  />
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    {displayed.methodology_note}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {displayed.retention_notice}
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-foreground">
+                      Extracted Skills ({displayed.extracted_skills.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {displayed.extracted_skills.length > 0 ? (
+                        displayed.extracted_skills.map((sk) => (
+                          <Badge key={sk} variant="success">
+                            {sk}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          No canonical skills matched in text.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-semibold text-foreground">
+                      Missing Target Keywords ({displayed.missing_keywords.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {displayed.missing_keywords.length > 0 ? (
+                        displayed.missing_keywords.map((sk) => (
+                          <Badge key={sk} variant="warning">
+                            {sk}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          No missing career skills identified.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <h4 className="text-sm font-semibold text-foreground">Education Signals</h4>
+                    {displayed.extracted_education.length > 0 ? (
+                      <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                        {displayed.extracted_education.map((ed) => (
+                          <li key={ed}>{ed}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">No education lines detected.</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h4 className="text-sm font-semibold text-foreground">Project Highlights</h4>
+                    {displayed.extracted_projects.length > 0 ? (
+                      <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                        {displayed.extracted_projects.map((pr) => (
+                          <li key={pr}>{pr}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">No project bullets detected.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
+                  <h4 className="text-sm font-semibold text-indigo-950">
+                    Concrete Improvement Suggestions
+                  </h4>
+                  <ul className="list-disc space-y-1 pl-5 text-xs text-indigo-900">
+                    {displayed.suggestions.map((sug) => (
+                      <li key={sug}>{sug}</li>
+                    ))}
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      )}
+    </AppShell>
+  );
+}
