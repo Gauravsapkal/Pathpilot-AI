@@ -1,0 +1,99 @@
+# PathPilot AI — Project Context
+
+> **Tagline:** Your Skills. Your Potential. Your Career.  
+> **Product Type:** AI-Powered Student Career Development Platform  
+> **Current Phase:** Phase 1 — Project Foundation and Environment Setup (Complete — Awaiting Approval for Phase 2)  
+> **Last Updated:** 2026-11-29
+
+---
+
+## 1. Product Identity & Mission
+
+PathPilot AI helps school students (age 13+), diploma students, undergraduates, and graduates/freshers discover suitable career paths, identify concrete skill gaps, follow personalized learning roadmaps, explore genuine job opportunities, analyze resumes, and prepare for employment.
+
+### Target Audience & Regional Focus
+- **Primary Focus:** India-first (`Class 10`, `Class 12`, `Diploma`, `Undergraduate`, `Postgraduate`, `Graduate / Fresher`) with global remote job support.
+- **Salary & Localization:** Support `INR` and `USD` display where provided by job sources; never fabricate salary estimates.
+
+---
+
+## 2. User Roles & Permissions
+
+| Role | Code | Description | Access Boundaries |
+| :--- | :--- | :--- | :--- |
+| **Student** | `student` | Primary learner/job-seeker (age 13+, email-verified). | Owns profile, assessments, recommendations, roadmaps, saved jobs, applications, resume analyses, AI chat, and portfolio. Zero access to admin APIs or other students' data. |
+| **Administrator** | `admin` | Platform operator/content curator (created only via CLI/seed or Super Admin). | Manages careers, skills, assessment bank, resources, projects, job providers, sync triggers, and platform analytics. Cannot manage Super Admins or delete audit logs. |
+| **Super Administrator** | `super_admin` | Root platform governance role. | Full administrative permissions including user role management (`student` <-> `admin`), admin account provisioning/deactivation, and system-level configuration. |
+
+> **Rule:** Public registration creates `student` accounts only. Administrative roles are never exposed on public signup endpoints.
+
+---
+
+## 3. Core vs. Optional Features
+
+### Core Features (Phases 1–11)
+1. **Authentication & Student Profiles (Phase 3):** Argon2id auth, email verification gate, JWT access + HttpOnly refresh token rotation, structured student profile with completion score.
+2. **Career Assessment Engine (Phase 4):** Multi-format questionnaire (MCQ, multi-select, rating scale), save/resume persistence, configurable deterministic scoring.
+3. **Career Recommendation Engine (Phase 5):** Deterministic weighted scoring (50% skills, 30% interests, 20% education) across 12+ curated careers with explainable match reasons and missing-skill deltas; separate experimental Scikit-learn evaluation pipeline.
+4. **Skill Gap Analysis & Learning Roadmaps (Phase 6):** Multi-career comparison, prioritized missing skills, milestone-based study roadmaps tailored to weekly study hours, persistent progress tracking.
+5. **Real-Time Job Discovery & Application Tracking (Phase 7):** Server-side provider adapters (Himalayas, Greenhouse, Lever, Adzuna), Celery/Redis background sync, deduplication, personalized job matching, saved jobs, manual application tracker, WebSocket notifications.
+6. **AI Career Assistant & Resume Analyser (Phase 8):** Consent-gated server-side LLM adapter (Gemini default, OpenAI-compatible fallback) + clearly labelled rules-based demo fallback; PyMuPDF + spaCy/structured resume extraction with ephemeral PDF handling by default.
+7. **Projects & Interview Preparation (Phase 9):** Skill-gap-driven project recommendations, portfolio evidence links, curated technical & HR interview prep banks.
+8. **Admin Portal & Analytics (Phase 10):** Content CRUD, job sync monitoring, AI usage metrics, and immutable audit logging.
+
+### Optional / Post-MVP Enhancements (Deferred Beyond Phase 11)
+- OAuth2 social login (Google/GitHub) in addition to email/password.
+- Institution/college cohort dashboards for campus placement cells.
+- Multi-language UI localization (Hindi and regional languages).
+- Validated production ML ranking model (only after sufficient real labelled student-outcome feedback and offline evaluation).
+
+---
+
+## 4. Non-Negotiable Technology Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS, Shadcn UI, React Router, TanStack Query, React Hook Form, Zod, Lucide Icons, Recharts |
+| **Backend API** | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.x (async/sync), Alembic, Uvicorn |
+| **Database & Cache** | PostgreSQL 16, Redis 7 |
+| **Background Workers** | Celery (scheduled job sync, email dispatch, cleanup tasks) |
+| **Data & ML** | Pandas, NumPy, Scikit-learn, PyMuPDF (`fitz`), spaCy |
+| **Testing & QA** | Pytest, Playwright (E2E), Ruff / mypy / ESLint / TypeScript `tsc` |
+| **Infrastructure** | Docker, Docker Compose, S3-compatible private storage (MinIO dev / S3 or R2 prod), Mailpit (dev email) |
+
+---
+
+## 5. Development Phases & Dependencies
+
+| Phase | Name | Depends On | Status |
+| :--- | :--- | :--- | :--- |
+| **Phase 0** | Product Discovery & System Architecture | — | **Complete (Approved)** |
+| **Phase 1** | Project Foundation & Environment Setup | Phase 0 | **Complete (Awaiting Approval)** |
+| **Phase 2** | Premium UI/UX & Design System | Phase 1 | Not Started |
+| **Phase 3** | Authentication, Authorization & Student Profiles | Phase 1, Phase 2 | Not Started |
+| **Phase 4** | Career Assessment Engine | Phase 3 | Not Started |
+| **Phase 5** | Python AI Career Recommendation Engine | Phase 3, Phase 4 | Not Started |
+| **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | Not Started |
+| **Phase 7** | Real-Time Job Discovery & External Job APIs | Phase 3, Phase 5 | Not Started |
+| **Phase 8** | AI Career Assistant & Resume Analyser | Phase 3, Phase 5, Phase 6 | Not Started |
+| **Phase 9** | Project Recommendations & Employment Prep | Phase 5, Phase 6 | Not Started |
+| **Phase 10** | Administration & Platform Analytics | Phases 3–9 | Not Started |
+| **Phase 11** | Production Hardening, Testing & Deployment | Phase 10 | Not Started |
+
+---
+
+## 6. Repository Status & Existing Functionality
+
+- **Current State:** Phase 1 foundation is complete and verified via Docker Compose (`postgres`, `redis`, `backend`, `frontend`), Alembic migration `0001_phase1_baseline`, Pytest (`5/5`), and Playwright Chromium E2E (`1/1`).
+- **Existing Functionality (Must Remain Unchanged):**
+  - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
+  - SQLAlchemy 2 session management and Alembic baseline migration (`platform_metadata`).
+  - React + Vite health verification UI (`/` and `/health`).
+- **Documentation Index:**
+  - [Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/architecture.md)
+  - [Database Schema](file:///e:/GitHub%20Projects/PathpailotAi/docs/database-schema.md)
+  - [API Contracts](file:///e:/GitHub%20Projects/PathpailotAi/docs/api-contracts.md)
+  - [Security Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/security.md)
+  - [Architecture Decision Records](file:///e:/GitHub%20Projects/PathpailotAi/docs/decisions.md)
+  - [Deployment Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/deployment.md)
+  - [Development Progress](file:///e:/GitHub%20Projects/PathpailotAi/docs/progress.md)
