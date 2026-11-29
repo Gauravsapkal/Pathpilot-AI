@@ -1,11 +1,20 @@
-import { CheckCircle2, Compass, GraduationCap, Layers } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  BookOpen,
+  CheckCircle2,
+  Compass,
+  ExternalLink,
+  GraduationCap,
+  Layers,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
-import { DemoBanner } from "@/components/shared/DemoBanner";
 import { SearchBar } from "@/components/shared/SearchBar";
-import { EmptyState } from "@/components/shared/States";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,13 +28,72 @@ import {
 import { Modal } from "@/components/ui/modal";
 import { Progress } from "@/components/ui/progress";
 import { Tabs } from "@/components/ui/tabs";
-import { DEMO_CAREERS, type DemoCareer } from "@/data/demoData";
+import { ApiError, apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+
+export interface CareerSkill {
+  slug: string;
+  name: string;
+  requirement_type: string;
+  target_proficiency: string;
+  weight: number;
+}
+
+export interface CareerSummary {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  description: string;
+  min_education_level: string;
+  experience_expectation: string;
+  required_skills: CareerSkill[];
+  preferred_skills: CareerSkill[];
+  dataset_version: string;
+}
+
+export interface CareerDetail extends CareerSummary {
+  responsibilities: string[];
+  learning_resources: Array<{ title: string; url: string }>;
+  project_ideas: string[];
+  related_careers: Array<{ id: string; slug: string; title: string; category: string }>;
+}
+
+export interface RecommendationItem {
+  id: string;
+  career_id: string;
+  career_slug: string;
+  career_title: string;
+  career_category: string;
+  rank: number;
+  total_score: number;
+  skill_score: number;
+  interest_score: number;
+  education_score: number;
+  matched_skills: Array<{ name: string; student_proficiency: string }>;
+  missing_skills: Array<{ name: string; requirement_type: string; target_proficiency: string }>;
+  explanation: string[];
+  related_career_slugs: string[];
+}
+
+export interface RecommendationRun {
+  id: string;
+  assessment_id: string | null;
+  engine_type: string;
+  dataset_version: string;
+  weights_config: Record<string, number>;
+  created_at: string;
+  items: RecommendationItem[];
+}
 
 export function CareersPage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = React.useState(searchParams.get("q") ?? "");
   const [category, setCategory] = React.useState("all");
-  const [selectedCareer, setSelectedCareer] = React.useState<DemoCareer | null>(null);
+  const [selectedSlug, setSelectedSlug] = React.useState<string | null>(null);
+  const [feedbackSaved, setFeedbackSaved] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const paramQ = searchParams.get("q") ?? "";
@@ -34,6 +102,48 @@ export function CareersPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  const careersQuery = useQuery({
+    queryKey: ["careers-catalog"],
+    queryFn: () => apiRequest<CareerSummary[]>("/careers?page_size=50", { skipAuthRefresh: true }),
+  });
+
+  const recsQuery = useQuery({
+    queryKey: ["recommendations-me"],
+    queryFn: () => apiRequest<RecommendationRun[]>("/recommendations/me"),
+    enabled: Boolean(user?.is_verified),
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ["career-detail", selectedSlug],
+    queryFn: () =>
+      apiRequest<CareerDetail>(`/careers/${selectedSlug}`, { skipAuthRefresh: true }),
+    enabled: Boolean(selectedSlug),
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<RecommendationRun>("/recommendations/generate", {
+        method: "POST",
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["recommendations-me"], (prev: { data: RecommendationRun[] } | undefined) => ({
+        data: [res.data, ...(prev?.data ?? [])],
+        meta: res.meta,
+      }));
+    },
+  });
+
+  const feedbackMutation = useMutation({
+    mutationFn: (payload: { run_id: string; career_id: string; rating: number }) =>
+      apiRequest("/recommendations/feedback", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (_, vars) => {
+      setFeedbackSaved(`Saved ${vars.rating}/5 rating for this recommendation.`);
+    },
+  });
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
@@ -44,44 +154,92 @@ export function CareersPage() {
     }
   };
 
-  const filtered = DEMO_CAREERS.filter((career) => {
-    const matchesCat = category === "all" || career.category === category;
-    const q = query.trim().toLowerCase();
-    const matchesText =
-      !q ||
-      career.title.toLowerCase().includes(q) ||
-      career.summary.toLowerCase().includes(q) ||
-      career.requiredSkills.some((s) => s.toLowerCase().includes(q));
-    return matchesCat && matchesText;
-  });
+  const careers = careersQuery.data?.data ?? [];
+  const latestRun = recsQuery.data?.data[0] ?? null;
+  const recBySlug = React.useMemo(() => {
+    const map = new Map<string, RecommendationItem>();
+    for (const item of latestRun?.items ?? []) {
+      map.set(item.career_slug, item);
+    }
+    return map;
+  }, [latestRun]);
+
+  const filtered = careers
+    .filter((career) => {
+      const matchesCat = category === "all" || career.category === category;
+      const q = query.trim().toLowerCase();
+      const matchesText =
+        !q ||
+        career.title.toLowerCase().includes(q) ||
+        career.description.toLowerCase().includes(q) ||
+        career.required_skills.some((s) => s.name.toLowerCase().includes(q));
+      return matchesCat && matchesText;
+    })
+    .sort((a, b) => {
+      const ra = recBySlug.get(a.slug);
+      const rb = recBySlug.get(b.slug);
+      if (ra && rb) return ra.rank - rb.rank;
+      return a.title.localeCompare(b.title);
+    });
+
+  const selectedRec = selectedSlug ? recBySlug.get(selectedSlug) : undefined;
 
   return (
-    <AppShell title="Career Exploration" mode="student">
-      <DemoBanner
-        title="Career Catalog UI Preview"
-        description="Showing 6 representative career tracks with sample fit scores. The full 12-career engine connects in Phase 5."
-      />
+    <AppShell title="Career Exploration & Recommendations" mode="student">
+      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="default">12 Curated Careers · v1.0</Badge>
+            {latestRun ? (
+              <Badge variant="success">
+                Weighted Scoring: 50% Skills · 30% Interests · 20% Education
+              </Badge>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {user?.is_verified
+              ? "Generate personalized, deterministic recommendations from your profile skills and assessment scores."
+              : "Browse all 12 career paths publicly. Sign in with a verified student account to generate personalized match scores."}
+          </p>
+        </div>
+
+        {user?.is_verified ? (
+          <Button
+            type="button"
+            variant="accent"
+            disabled={generateMutation.isPending}
+            onClick={() => generateMutation.mutate()}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {generateMutation.isPending ? "Calculating..." : "Generate Recommendations"}
+          </Button>
+        ) : (
+          <Button asChild variant="accent" size="sm">
+            <Link to="/login">Sign In for Match Scores</Link>
+          </Button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Tabs
           value={category}
           onValueChange={setCategory}
           items={[
-            { id: "all", label: "All Tracks", count: DEMO_CAREERS.length },
+            { id: "all", label: "All Tracks", count: careers.length },
             {
               id: "software",
               label: "Software",
-              count: DEMO_CAREERS.filter((c) => c.category === "software").length,
+              count: careers.filter((c) => c.category === "software").length,
             },
             {
               id: "data_ai",
               label: "Data & AI",
-              count: DEMO_CAREERS.filter((c) => c.category === "data_ai").length,
+              count: careers.filter((c) => c.category === "data_ai").length,
             },
             {
               id: "security_cloud",
               label: "Security & Cloud",
-              count: DEMO_CAREERS.filter((c) => c.category === "security_cloud").length,
+              count: careers.filter((c) => c.category === "security_cloud").length,
             },
           ]}
         />
@@ -95,11 +253,22 @@ export function CareersPage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {careersQuery.isPending ? (
+        <LoadingState rows={4} />
+      ) : careersQuery.isError ? (
+        <ErrorState
+          description={
+            careersQuery.error instanceof ApiError
+              ? careersQuery.error.message
+              : "Could not load career catalog."
+          }
+          onRetry={() => void careersQuery.refetch()}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Compass className="h-6 w-6" aria-hidden="true" />}
           title="No matching career tracks"
-          description={`No preview career paths matched "${query}". Try clearing filters or searching another skill.`}
+          description={`No careers matched "${query}". Try clearing filters or searching another skill.`}
           actionLabel="Reset Filters"
           onAction={() => {
             handleQueryChange("");
@@ -108,59 +277,87 @@ export function CareersPage() {
         />
       ) : (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((career) => (
-            <Card key={career.id} className="flex flex-col justify-between hover:border-indigo-200">
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="demo">Demo Fit · {career.matchScore}%</Badge>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    ~{career.roadmapMonths} mo roadmap
-                  </span>
-                </div>
-                <CardTitle className="pt-1 text-lg">{career.title}</CardTitle>
-                <CardDescription className="leading-relaxed">{career.summary}</CardDescription>
-              </CardHeader>
-
-              <CardContent className="space-y-4">
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Preview Match Score</span>
-                    <span className="font-semibold text-indigo-700">{career.matchScore}%</span>
+          {filtered.map((career) => {
+            const rec = recBySlug.get(career.slug);
+            return (
+              <Card
+                key={career.id}
+                className="flex flex-col justify-between hover:border-indigo-200"
+              >
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    {rec ? (
+                      <Badge variant="success">
+                        #{rec.rank} · {rec.total_score}% Match
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary">{career.min_education_level}</Badge>
+                    )}
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {career.required_skills.length} core skills
+                    </span>
                   </div>
-                  <Progress value={career.matchScore} label={`${career.title} preview match`} />
-                </div>
+                  <CardTitle className="pt-1 text-lg">{career.title}</CardTitle>
+                  <CardDescription className="leading-relaxed">
+                    {career.description}
+                  </CardDescription>
+                </CardHeader>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {career.requiredSkills.map((skill) => (
-                    <Badge key={skill} variant="secondary">
-                      {skill}
-                    </Badge>
-                  ))}
-                </div>
-              </CardContent>
+                <CardContent className="space-y-4">
+                  {rec ? (
+                    <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Overall Weighted Fit</span>
+                        <span className="font-semibold text-indigo-700">{rec.total_score}%</span>
+                      </div>
+                      <Progress value={rec.total_score} label={`${career.title} match`} />
+                      <div className="grid grid-cols-3 gap-1 pt-1 text-[11px] text-muted-foreground">
+                        <span>Skills: {rec.skill_score}%</span>
+                        <span>Interest: {rec.interest_score}%</span>
+                        <span>Edu: {rec.education_score}%</span>
+                      </div>
+                    </div>
+                  ) : null}
 
-              <CardFooter className="justify-between gap-2 border-t border-border/70 pt-4">
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-                  {career.demandLabel}
-                </span>
-                <Button type="button" size="sm" onClick={() => setSelectedCareer(career)}>
-                  Inspect Track
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
+                  <div className="flex flex-wrap gap-1.5">
+                    {career.required_skills.map((skill) => (
+                      <Badge key={skill.slug} variant="secondary">
+                        {skill.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </CardContent>
+
+                <CardFooter className="justify-between gap-2 border-t border-border/70 pt-4">
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                    {career.experience_expectation.split("(")[0].trim()}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setFeedbackSaved(null);
+                      setSelectedSlug(career.slug);
+                    }}
+                  >
+                    Inspect Track
+                  </Button>
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
 
       <Modal
-        open={selectedCareer !== null}
-        onClose={() => setSelectedCareer(null)}
-        title={selectedCareer?.title ?? ""}
-        description={selectedCareer?.summary}
+        open={selectedSlug !== null}
+        onClose={() => setSelectedSlug(null)}
+        title={detailQuery.data?.data.title ?? "Career Details"}
+        description={detailQuery.data?.data.description}
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setSelectedCareer(null)}>
+            <Button type="button" variant="outline" onClick={() => setSelectedSlug(null)}>
               Close
             </Button>
             <Button asChild variant="accent">
@@ -169,18 +366,65 @@ export function CareersPage() {
           </>
         }
       >
-        {selectedCareer ? (
+        {detailQuery.isPending ? (
+          <LoadingState rows={3} />
+        ) : detailQuery.data ? (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="demo">Demo Career Profile</Badge>
-              <Badge variant="default">{selectedCareer.entryEducation}</Badge>
-              <Badge variant="purple">{selectedCareer.salaryRangeInr}</Badge>
+              <Badge variant="default">Min Education: {detailQuery.data.data.min_education_level}</Badge>
+              <Badge variant="purple">{detailQuery.data.data.experience_expectation}</Badge>
             </div>
+
+            {selectedRec ? (
+              <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5">
+                <p className="font-semibold text-indigo-950">
+                  Explainable Match Breakdown ({selectedRec.total_score}%)
+                </p>
+                <ul className="space-y-1 text-xs text-indigo-900">
+                  {selectedRec.explanation.map((line) => (
+                    <li key={line}>• {line}</li>
+                  ))}
+                </ul>
+                {selectedRec.missing_skills.length > 0 ? (
+                  <p className="pt-1 text-xs text-amber-900">
+                    <strong>Missing Skills:</strong>{" "}
+                    {selectedRec.missing_skills.map((m) => m.name).join(", ")}
+                  </p>
+                ) : null}
+
+                {latestRun ? (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-indigo-200/70 pt-2">
+                    <span className="text-xs font-medium text-indigo-950">Rate this match:</span>
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <button
+                        key={rating}
+                        type="button"
+                        aria-label={`Rate ${rating} out of 5`}
+                        onClick={() =>
+                          feedbackMutation.mutate({
+                            run_id: latestRun.id,
+                            career_id: selectedRec.career_id,
+                            rating,
+                          })
+                        }
+                        className="inline-flex items-center gap-0.5 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        <Star className="h-3 w-3" aria-hidden="true" />
+                        {rating}
+                      </button>
+                    ))}
+                    {feedbackSaved ? (
+                      <span className="text-xs font-medium text-emerald-700">{feedbackSaved}</span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
             <div>
               <h3 className="font-semibold text-foreground">Core Responsibilities</h3>
               <ul className="mt-2 space-y-1.5 text-muted-foreground">
-                {selectedCareer.responsibilities.map((item) => (
+                {detailQuery.data.data.responsibilities.map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
                     <span>{item}</span>
@@ -195,18 +439,61 @@ export function CareersPage() {
                 Required &amp; Preferred Skills
               </h3>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {selectedCareer.requiredSkills.map((s) => (
-                  <Badge key={s} variant="default">
-                    Required: {s}
+                {detailQuery.data.data.required_skills.map((s) => (
+                  <Badge key={s.slug} variant="default">
+                    Required: {s.name} ({s.target_proficiency})
                   </Badge>
                 ))}
-                {selectedCareer.preferredSkills.map((s) => (
-                  <Badge key={s} variant="secondary">
-                    Preferred: {s}
+                {detailQuery.data.data.preferred_skills.map((s) => (
+                  <Badge key={s.slug} variant="secondary">
+                    Preferred: {s.name}
                   </Badge>
                 ))}
               </div>
             </div>
+
+            {detailQuery.data.data.learning_resources.length > 0 ? (
+              <div>
+                <h3 className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <BookOpen className="h-4 w-4 text-indigo-600" />
+                  Learning Resources
+                </h3>
+                <ul className="mt-2 space-y-1">
+                  {detailQuery.data.data.learning_resources.map((res) => (
+                    <li key={res.url}>
+                      <a
+                        href={res.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"
+                      >
+                        {res.title}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {detailQuery.data.data.related_careers.length > 0 ? (
+              <div>
+                <h3 className="font-semibold text-foreground">Related Careers</h3>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {detailQuery.data.data.related_careers.map((rel) => (
+                    <Button
+                      key={rel.slug}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedSlug(rel.slug)}
+                    >
+                      {rel.title}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>

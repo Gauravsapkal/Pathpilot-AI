@@ -49,6 +49,7 @@ test.describe("Phase 2 Design System & Protected Route Guards", () => {
     page,
   }) => {
     await page.goto("/careers");
+    await expect(page.getByRole("tab", { name: /All Tracks 12/i })).toBeVisible();
     await page.getByRole("tab", { name: /Data & AI/i }).click();
     await expect(page.getByText("Data Analyst")).toBeVisible();
 

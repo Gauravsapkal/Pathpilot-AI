@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpen, Briefcase, CheckCircle2, Compass, Target } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, BookOpen, Briefcase, CheckCircle2, Compass, Sparkles, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
@@ -9,25 +9,46 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  DEMO_CAREERS,
-  DEMO_JOBS,
-  DEMO_SKILL_PROGRESS_SERIES,
-} from "@/data/demoData";
+import { DEMO_JOBS, DEMO_SKILL_PROGRESS_SERIES } from "@/data/demoData";
 import { apiRequest } from "@/lib/api";
+import { type RecommendationRun } from "@/pages/CareersPage";
 import { type StudentProfileData } from "@/pages/ProfilePage";
 
 export function StudentDashboardPage() {
+  const queryClient = useQueryClient();
+
   const profileQuery = useQuery({
     queryKey: ["student-profile-me"],
     queryFn: () => apiRequest<StudentProfileData>("/profiles/me"),
   });
 
+  const recsQuery = useQuery({
+    queryKey: ["recommendations-me"],
+    queryFn: () => apiRequest<RecommendationRun[]>("/recommendations/me"),
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<RecommendationRun>("/recommendations/generate", {
+        method: "POST",
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["recommendations-me"], (prev: { data: RecommendationRun[] } | undefined) => ({
+        data: [res.data, ...(prev?.data ?? [])],
+        meta: res.meta,
+      }));
+    },
+  });
+
   const profile = profileQuery.data?.data;
-  const topCareers = DEMO_CAREERS.slice(0, 3);
+  const latestRun = recsQuery.data?.data[0] ?? null;
+  const topRecommendations = latestRun?.items.slice(0, 3) ?? [];
   const recentJobs = DEMO_JOBS.slice(0, 3);
   const completionPct = profile?.completion_pct ?? 0;
-  const targetRole = profile?.career_preferences.target_roles[0] ?? "Not selected yet";
+  const targetRole =
+    topRecommendations[0]?.career_title ??
+    profile?.career_preferences.target_roles[0] ??
+    "Generate Recommendations";
   const weeklyHours = profile?.career_preferences.weekly_study_hours ?? 8;
 
   return (
@@ -76,14 +97,16 @@ export function StudentDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Target Career Track</span>
+              <span>Top Recommended Fit</span>
               <Target className="h-4 w-4 text-indigo-600" aria-hidden="true" />
             </CardDescription>
             <CardTitle className="font-display text-xl font-extrabold">{targetRole}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-xs text-muted-foreground">
-              Saved skills: <strong>{profile?.skills.length ?? 0}</strong>
+              {topRecommendations[0]
+                ? `Deterministic score: ${topRecommendations[0].total_score}%`
+                : `Saved skills: ${profile?.skills.length ?? 0}`}
             </p>
             <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
               <Link to="/careers">Explore career catalog</Link>
@@ -129,13 +152,67 @@ export function StudentDashboardPage() {
         </Card>
       </section>
 
-      <DemoBanner
-        title="Upcoming Modules Preview (Phases 5–7)"
-        description="Your profile metrics above come live from PostgreSQL. The recommendation chart and job cards below remain Phase 2 preview fixtures until Phases 5–7."
-      />
-
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
+        <Card className="lg:col-span-6">
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
+            <div>
+              <CardTitle>Your Career Recommendations</CardTitle>
+              <CardDescription>
+                Weighted deterministic fit (50% skills · 30% interests · 20% education)
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="accent"
+                disabled={generateMutation.isPending}
+                onClick={() => generateMutation.mutate()}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {generateMutation.isPending ? "Running..." : "Refresh"}
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/careers">
+                  View All
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {topRecommendations.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  No recommendations generated yet
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Click Refresh above or complete your Career Assessment to compute explainable fits.
+                </p>
+              </div>
+            ) : (
+              topRecommendations.map((rec) => (
+                <div
+                  key={rec.id}
+                  className="rounded-xl border border-border bg-muted/25 p-3.5 transition hover:border-indigo-200"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Compass className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                      <span className="font-semibold text-foreground">{rec.career_title}</span>
+                    </div>
+                    <Badge variant="success">
+                      #{rec.rank} · {rec.total_score}%
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{rec.explanation[0]}</p>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-6">
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
               <CardTitle>Skill Readiness Progression</CardTitle>
@@ -147,39 +224,12 @@ export function StudentDashboardPage() {
             <SkillProgressAreaChart data={DEMO_SKILL_PROGRESS_SERIES} />
           </CardContent>
         </Card>
-
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-start justify-between gap-2">
-            <div>
-              <CardTitle>Career Catalog Preview</CardTitle>
-              <CardDescription>Full scoring activates in Phase 5</CardDescription>
-            </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/careers">
-                All Careers
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {topCareers.map((career) => (
-              <div
-                key={career.id}
-                className="rounded-xl border border-border bg-muted/25 p-3.5 transition hover:border-indigo-200"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Compass className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                    <span className="font-semibold text-foreground">{career.title}</span>
-                  </div>
-                  <Badge variant="demo">{career.matchScore}% Demo</Badge>
-                </div>
-                <p className="mt-1.5 text-xs text-muted-foreground">{career.summary}</p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
       </div>
+
+      <DemoBanner
+        title="Job Discovery Shell Preview (Phase 7)"
+        description="Your profile and career recommendations above are computed live in PostgreSQL/Python. Job feed cards below remain sample placeholders until Phase 7."
+      />
 
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

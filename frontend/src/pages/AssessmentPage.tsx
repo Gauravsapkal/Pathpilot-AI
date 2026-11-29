@@ -95,6 +95,7 @@ export function AssessmentPage() {
   const [selectedResultId, setSelectedResultId] = React.useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const hasInitializedRef = React.useRef(false);
 
   const questionsQuery = useQuery({
     queryKey: ["assessment-questions"],
@@ -135,7 +136,8 @@ export function AssessmentPage() {
   });
 
   React.useEffect(() => {
-    if (questionsQuery.data && !activeAssessment && !startMutation.isPending) {
+    if (questionsQuery.data && !hasInitializedRef.current) {
+      hasInitializedRef.current = true;
       startMutation.mutate(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -412,6 +414,7 @@ export function AssessmentPage() {
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      disabled={!activeAssessment}
                       onClick={() => toggleSingleOption(currentQuestion.id, opt.id)}
                       className={cn(
                         "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -535,7 +538,7 @@ export function AssessmentPage() {
                 <Button
                   type="button"
                   variant="accent"
-                  disabled={saveMutation.isPending}
+                  disabled={!activeAssessment || saveMutation.isPending}
                   onClick={() => void handleNext()}
                 >
                   Save &amp; Next
@@ -545,7 +548,7 @@ export function AssessmentPage() {
                 <Button
                   type="button"
                   variant="accent"
-                  disabled={submitMutation.isPending}
+                  disabled={!activeAssessment || submitMutation.isPending}
                   onClick={() => void handleSubmit()}
                 >
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />

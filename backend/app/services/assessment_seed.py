@@ -1,9 +1,13 @@
+import threading
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.assessment import AssessmentOption, AssessmentQuestion
+
+_ASSESSMENT_SEED_LOCK = threading.Lock()
 
 DEFAULT_ASSESSMENT_QUESTIONS: list[dict[str, Any]] = [
     {
@@ -221,36 +225,40 @@ DEFAULT_ASSESSMENT_QUESTIONS: list[dict[str, Any]] = [
 
 
 def ensure_default_assessment_questions(db: Session) -> None:
-    """Idempotently seed the default configurable career assessment question bank."""
-    existing_codes = set(db.scalars(select(AssessmentQuestion.code)).all())
-    added = False
-    for q_data in DEFAULT_ASSESSMENT_QUESTIONS:
-        if q_data["code"] in existing_codes:
-            continue
-        question = AssessmentQuestion(
-            code=q_data["code"],
-            category=q_data["category"],
-            prompt=q_data["prompt"],
-            question_type=q_data["question_type"],
-            is_required=True,
-            min_rating=q_data.get("min_rating"),
-            max_rating=q_data.get("max_rating"),
-            max_selections=q_data.get("max_selections"),
-            domain_weights=q_data.get("domain_weights", {}),
-            display_order=q_data["display_order"],
-            is_active=True,
-        )
-        for idx, opt in enumerate(q_data.get("options", []), start=1):
-            question.options.append(
-                AssessmentOption(
-                    label=opt["label"],
-                    value=opt["value"],
-                    score_vector=opt["score_vector"],
-                    display_order=idx,
-                )
+    """Idempotently and concurrency-safely seed default assessment questions."""
+    with _ASSESSMENT_SEED_LOCK:
+        existing_codes = set(db.scalars(select(AssessmentQuestion.code)).all())
+        added = False
+        for q_data in DEFAULT_ASSESSMENT_QUESTIONS:
+            if q_data["code"] in existing_codes:
+                continue
+            question = AssessmentQuestion(
+                code=q_data["code"],
+                category=q_data["category"],
+                prompt=q_data["prompt"],
+                question_type=q_data["question_type"],
+                is_required=True,
+                min_rating=q_data.get("min_rating"),
+                max_rating=q_data.get("max_rating"),
+                max_selections=q_data.get("max_selections"),
+                domain_weights=q_data.get("domain_weights", {}),
+                display_order=q_data["display_order"],
+                is_active=True,
             )
-        db.add(question)
-        added = True
+            for idx, opt in enumerate(q_data.get("options", []), start=1):
+                question.options.append(
+                    AssessmentOption(
+                        label=opt["label"],
+                        value=opt["value"],
+                        score_vector=opt["score_vector"],
+                        display_order=idx,
+                    )
+                )
+            db.add(question)
+            added = True
 
-    if added:
-        db.commit()
+        if added:
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
