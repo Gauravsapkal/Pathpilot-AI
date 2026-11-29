@@ -13,7 +13,7 @@ test("health page displays backend liveness and Postgres/Redis readiness", async
     pageErrors.push(err.message);
   });
 
-  await page.goto("/");
+  await page.goto("/health");
 
   await expect(page.getByRole("heading", { name: /PathPilot AI — System Health/i })).toBeVisible();
   await expect(page.getByText("Healthy (HTTP 200)")).toBeVisible();

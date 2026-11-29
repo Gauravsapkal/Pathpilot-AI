@@ -1,73 +1,66 @@
 # PathPilot AI — Development Progress
 
 ## Phase 0 — Product Discovery and System Architecture
-**Status:** Complete & Approved  
-**Date:** 2026-11-29
+**Status:** Complete & Approved (2026-11-29)
+
+## Phase 1 — Project Foundation and Environment Setup
+**Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `f2cbc3a`
 
 ---
 
-## Phase 1 — Project Foundation and Environment Setup
-**Status:** Complete (Awaiting User Approval to Begin Phase 2)  
+## Phase 2 — Premium UI/UX and Design System
+**Status:** Complete (Awaiting User Approval to Begin Phase 3)  
 **Date:** 2026-11-29
 
 ### 1. Files Created / Modified
-- **Root & Infrastructure:**
-  - [.gitignore](file:///e:/GitHub%20Projects/PathpailotAi/.gitignore)
-  - [.env.example](file:///e:/GitHub%20Projects/PathpailotAi/.env.example)
-  - [docker-compose.yml](file:///e:/GitHub%20Projects/PathpailotAi/docker-compose.yml)
-  - [README.md](file:///e:/GitHub%20Projects/PathpailotAi/README.md)
-- **Backend (`backend/`):**
-  - [pyproject.toml](file:///e:/GitHub%20Projects/PathpailotAi/backend/pyproject.toml), [Dockerfile](file:///e:/GitHub%20Projects/PathpailotAi/backend/Dockerfile), [alembic.ini](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic.ini)
-  - [env.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/env.py), [script.py.mako](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/script.py.mako), [0001_phase1_baseline.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0001_phase1_baseline.py)
-  - [main.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/main.py), [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py), [logging.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/logging.py)
-  - [base.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/db/base.py), [session.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/db/session.py), [system.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/system.py)
-  - [health.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/health.py), [health.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/health.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
-  - [conftest.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/conftest.py), [test_health.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_health.py)
-- **Frontend (`frontend/`):**
-  - [package.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/package.json), [Dockerfile](file:///e:/GitHub%20Projects/PathpailotAi/frontend/Dockerfile), [vite.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/vite.config.ts)
-  - [tsconfig.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tsconfig.json), [tsconfig.app.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tsconfig.app.json), [tsconfig.node.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tsconfig.node.json)
-  - [eslint.config.js](file:///e:/GitHub%20Projects/PathpailotAi/frontend/eslint.config.js), [postcss.config.js](file:///e:/GitHub%20Projects/PathpailotAi/frontend/postcss.config.js), [tailwind.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tailwind.config.ts), [components.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/components.json)
-  - [index.html](file:///e:/GitHub%20Projects/PathpailotAi/frontend/index.html), [vite-env.d.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/vite-env.d.ts), [index.css](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/index.css)
-  - [utils.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/utils.ts), [api.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/api.ts), [HealthPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/HealthPage.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx), [main.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/main.tsx)
-  - [playwright.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/playwright.config.ts), [health.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/health.spec.ts)
+- **Design Tokens & Typography:**
+  - [index.html](file:///e:/GitHub%20Projects/PathpailotAi/frontend/index.html) (Inter & Manrope fonts)
+  - [index.css](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/index.css) & [tailwind.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tailwind.config.ts) (Indigo/Purple SaaS tokens, light neutral surfaces, soft/elevated shadows)
+- **Reusable UI Primitives (`frontend/src/components/ui/`):**
+  - [button.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/button.tsx), [badge.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/badge.tsx), [card.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/card.tsx), [input.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/input.tsx), [label.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/label.tsx), [select.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/select.tsx), [textarea.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/textarea.tsx), [checkbox.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/checkbox.tsx), [progress.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/progress.tsx), [skeleton.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/skeleton.tsx), [tabs.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/tabs.tsx), [modal.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/modal.tsx), [table.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/table.tsx)
+- **Shared Navigation, Layout, Charts & Demo Fixtures (`frontend/src/components/shared/`, `frontend/src/data/`):**
+  - [demoData.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/data/demoData.ts) (clearly labelled sample data for Phase 2 UI only)
+  - [DemoBanner.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/DemoBanner.tsx), [SearchBar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/SearchBar.tsx), [States.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/States.tsx) (`EmptyState`, `LoadingState`, `ErrorState`), [Charts.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Charts.tsx)
+  - [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx) (`NotificationMenu`, `ProfileMenu`), [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [Header.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Header.tsx), [AppShell.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/AppShell.tsx), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx)
+- **Pages & Routing (`frontend/src/pages/`, `frontend/src/App.tsx`):**
+  - [LandingPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LandingPage.tsx) (`/`)
+  - [LoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LoginPage.tsx) (`/login`)
+  - [RegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RegisterPage.tsx) (`/register`)
+  - [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx) (`/dashboard`)
+  - [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx) (`/admin`)
+  - [CareersPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/CareersPage.tsx) (`/careers`)
+  - [JobsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/JobsPage.tsx) (`/jobs`)
+  - [SettingsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/SettingsPage.tsx) (`/settings`)
+  - [HealthPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/HealthPage.tsx) (`/health`)
+  - [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
+- **Tests:**
+  - [health.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/health.spec.ts) (updated to `/health`)
+  - [phase2-design.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase2-design.spec.ts)
 
 ### 2. Database Changes
-- Applied Alembic baseline migration `0001_phase1_baseline` against Docker PostgreSQL 16 (`pathpilot`), creating `platform_metadata` and `alembic_version`.
+- None in Phase 2 (no backend schema modifications).
 
-### 3. API Endpoints Implemented
-- `GET /api/v1/health` — Liveness probe returning HTTP `200` with `{ data, meta.request_id }`.
-- `GET /api/v1/health/ready` — Readiness probe verifying live PostgreSQL (`SELECT 1`) and Redis (`PING`) connectivity, returning HTTP `200` when healthy or HTTP `503` when degraded.
+### 3. API Endpoints
+- No new backend endpoints in Phase 2; existing `/api/v1/health` and `/api/v1/health/ready` remain unchanged and verified via `/health`.
 
-### 4. Environment Variables Referenced
-- Templated in [.env.example](file:///e:/GitHub%20Projects/PathpailotAi/.env.example) (`APP_ENV`, `SECRET_KEY`, `JWT_SECRET_KEY`, `ALLOWED_ORIGINS`, `DATABASE_URL`, `REDIS_URL`, `VITE_API_BASE_URL`, etc.). No `.env` or secrets committed.
+### 4. Environment Variables
+- No new environment variables introduced in Phase 2.
 
-### 5. Checks & Tests Executed
-- `ruff check .` (backend): **Passed** (0 errors).
-- `mypy app` (backend): **Passed** (15 source files checked, 0 errors).
-- `pytest -v` (backend): **Passed** (`5/5` tests in `tests/test_health.py`; unit readiness tests monkeypatched DB/Redis helpers).
-- `npm run lint` (frontend): **Passed** (0 errors).
-- `npm run typecheck` (frontend): **Passed** (0 errors).
-- `npm run build` (frontend): **Passed** (`tsc -b && vite build`).
-- `docker compose up --build -d`: **Passed** (`postgres`, `redis`, `backend` healthy; `frontend` started).
-- `docker compose exec -T backend alembic upgrade head`: **Passed** (`0001_phase1_baseline` applied; `psql \dt` confirmed `platform_metadata` and `alembic_version`).
-- Live API checks: `GET http://localhost:8000/api/v1/health` -> HTTP `200`; `GET http://localhost:8000/api/v1/health/ready` -> HTTP `200`.
-- `npx playwright test` (Chromium E2E against `http://localhost:5173`): **Passed** (`1/1` — verified `Healthy (HTTP 200)`, `All Ready`, both `database` and `redis` `Connected`, `Re-check Services` button, `375px` mobile viewport zero horizontal overflow, zero console/page errors).
+### 5. Tests Executed & Results
+- `npm run lint` (ESLint): **Passed** (`0` errors, `0` warnings).
+- `npm run typecheck` (`tsc --noEmit`): **Passed** (`0` errors).
+- `npm run build` (`tsc -b && vite build`): **Passed** (`dist/` compiled cleanly).
+- `npm run test:e2e` (Playwright Chromium against live Docker Compose `http://localhost:5173`): **Passed** (`3/3` tests — `/health` live backend/DB/Redis check, all 8 Phase 2 routes at `1280px` desktop & `375px` mobile with zero horizontal overflow and zero console/page errors, plus interactive tabs, search, modals with `Escape`, and form validation).
 
-### 6. Unresolved Issues / Notes
-- Interactive Chrome DevTools MCP (`chrome-devtools` subagent) could not attach because `DevToolsActivePort` was not present in the default Chrome profile path; end-to-end Chromium browser verification was completed via Playwright instead.
+### 6. Unresolved Issues
+- Vite production build notes an informational bundle-size hint (>500 kB chunk due to Recharts); route-level lazy loading (`React.lazy`) can be introduced during later optimization phases if desired.
 
 ### 7. Exact Commands to Run & Test
 ```bash
-# Start full stack
-docker compose up --build -d
-docker compose exec -T backend alembic upgrade head
+# Ensure Docker stack is running
+docker compose up -d --build frontend
 
-# Backend checks (from backend/)
-.\.venv\Scripts\ruff.exe check .
-.\.venv\Scripts\mypy.exe app
-.\.venv\Scripts\pytest.exe -v
-
-# Frontend checks & E2E (from frontend/)
+# Frontend checks & Playwright E2E (from frontend/)
 npm run lint
 npm run typecheck
 npm run build
@@ -75,4 +68,4 @@ npm run test:e2e
 ```
 
 ### 8. Next Action
-- **Awaiting explicit user approval of Phase 1 before starting Phase 2 — Premium UI/UX and Design System.**
+- **Awaiting explicit user approval of Phase 2 before starting Phase 3 — Authentication, Authorization and Student Profiles.**

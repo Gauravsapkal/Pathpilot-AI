@@ -1,0 +1,225 @@
+import {
+  Bell,
+  ChevronDown,
+  Compass,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Shield,
+  UserCheck,
+} from "lucide-react";
+import * as React from "react";
+import { Link } from "react-router-dom";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DEMO_NOTIFICATIONS, DEMO_STUDENT_PROFILE } from "@/data/demoData";
+import { cn } from "@/lib/utils";
+
+export function NotificationMenu() {
+  const [open, setOpen] = React.useState(false);
+  const [items, setItems] = React.useState(DEMO_NOTIFICATIONS);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [open]);
+
+  const unreadCount = items.filter((n) => n.unread).length;
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Open notifications"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+        className="relative"
+      >
+        <Bell className="h-4 w-4" aria-hidden="true" />
+        {unreadCount > 0 ? (
+          <span className="absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full bg-indigo-600" />
+        ) : null}
+      </Button>
+
+      {open ? (
+        <div
+          role="menu"
+          className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-popover p-2 shadow-elevated"
+        >
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold">Notifications</span>
+              <Badge variant="demo">Demo</Badge>
+            </div>
+            <button
+              type="button"
+              onClick={() => setItems((prev) => prev.map((item) => ({ ...item, unread: false })))}
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              Mark all read
+            </button>
+          </div>
+
+          <div className="mt-1 space-y-1">
+            {items.map((item) => (
+              <Link
+                key={item.id}
+                to={item.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "block rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-muted/70",
+                  item.unread ? "bg-indigo-50/50" : ""
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium text-foreground">{item.title}</p>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{item.timeAgo}</span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }) {
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [open]);
+
+  const displayName = mode === "admin" ? "Platform Admin (Demo)" : DEMO_STUDENT_PROFILE.fullName;
+  const displaySub = mode === "admin" ? "admin@pathpilot.local" : "B.Tech CSE · Demo";
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        type="button"
+        aria-label="Open profile menu"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-left text-sm shadow-sm transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 text-xs font-bold text-white">
+          {mode === "admin" ? "PA" : "AS"}
+        </span>
+        <span className="hidden sm:block">
+          <span className="block text-xs font-semibold leading-tight text-foreground">
+            {displayName}
+          </span>
+          <span className="block text-[11px] text-muted-foreground">{displaySub}</span>
+        </span>
+        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          className="absolute right-0 z-40 mt-2 w-60 rounded-2xl border border-border bg-popover p-1.5 shadow-elevated"
+        >
+          <div className="border-b border-border px-3 py-2">
+            <p className="text-xs font-semibold text-foreground">{displayName}</p>
+            <p className="text-[11px] text-muted-foreground">Phase 2 Preview Session</p>
+          </div>
+          <div className="py-1">
+            <Link
+              to="/dashboard"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+            >
+              <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              Student Dashboard
+            </Link>
+            <Link
+              to="/admin"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+            >
+              <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              Admin Portal
+            </Link>
+            <Link
+              to="/settings"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+            >
+              <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              Account Settings
+            </Link>
+            <Link
+              to="/health"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+            >
+              <UserCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              System Health
+            </Link>
+          </div>
+          <div className="border-t border-border pt-1">
+            <Link
+              to="/login"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Switch / Sign In
+            </Link>
+            <Link
+              to="/"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted/70"
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Public Landing Page
+            </Link>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
