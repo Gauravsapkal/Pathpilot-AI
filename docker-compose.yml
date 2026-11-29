@@ -42,9 +42,15 @@ services:
         required: false
     environment:
       APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production-min-32}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret-key-change-in-production-min-32}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-pathpilot}:${POSTGRES_PASSWORD:-pathpilot_dev_password}@postgres:5432/${POSTGRES_DB:-pathpilot}
       REDIS_URL: redis://redis:6379/0
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-console}
     ports:
       - "8000:8000"
     depends_on:

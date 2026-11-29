@@ -7,13 +7,15 @@ import {
   Settings,
   Shield,
   UserCheck,
+  UserCircle,
 } from "lucide-react";
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DEMO_NOTIFICATIONS, DEMO_STUDENT_PROFILE } from "@/data/demoData";
+import { DEMO_NOTIFICATIONS } from "@/data/demoData";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 export function NotificationMenu() {
@@ -67,7 +69,7 @@ export function NotificationMenu() {
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">Notifications</span>
-              <Badge variant="demo">Demo</Badge>
+              <Badge variant="demo">Preview</Badge>
             </div>
             <button
               type="button"
@@ -107,6 +109,8 @@ export function NotificationMenu() {
 export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   React.useEffect(() => {
     if (!open) return;
@@ -126,8 +130,16 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
     };
   }, [open]);
 
-  const displayName = mode === "admin" ? "Platform Admin (Demo)" : DEMO_STUDENT_PROFILE.fullName;
-  const displaySub = mode === "admin" ? "admin@pathpilot.local" : "B.Tech CSE · Demo";
+  const handleSignOut = async () => {
+    setOpen(false);
+    await logout();
+    navigate("/login");
+  };
+
+  const displayEmail = user?.email ?? "Guest Preview";
+  const initials = displayEmail.slice(0, 2).toUpperCase();
+  const roleLabel = user ? user.role.replace("_", " ") : mode;
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
 
   return (
     <div className="relative" ref={containerRef}>
@@ -140,13 +152,13 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
         className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-left text-sm shadow-sm transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 text-xs font-bold text-white">
-          {mode === "admin" ? "PA" : "AS"}
+          {initials}
         </span>
         <span className="hidden sm:block">
-          <span className="block text-xs font-semibold leading-tight text-foreground">
-            {displayName}
+          <span className="block max-w-[140px] truncate text-xs font-semibold leading-tight text-foreground">
+            {displayEmail}
           </span>
-          <span className="block text-[11px] text-muted-foreground">{displaySub}</span>
+          <span className="block text-[11px] capitalize text-muted-foreground">{roleLabel}</span>
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
       </button>
@@ -157,37 +169,54 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
           className="absolute right-0 z-40 mt-2 w-60 rounded-2xl border border-border bg-popover p-1.5 shadow-elevated"
         >
           <div className="border-b border-border px-3 py-2">
-            <p className="text-xs font-semibold text-foreground">{displayName}</p>
-            <p className="text-[11px] text-muted-foreground">Phase 2 Preview Session</p>
+            <p className="truncate text-xs font-semibold text-foreground">{displayEmail}</p>
+            <p className="text-[11px] capitalize text-muted-foreground">
+              {user ? `${roleLabel} · ${user.is_verified ? "Verified" : "Unverified"}` : "Guest"}
+            </p>
           </div>
           <div className="py-1">
-            <Link
-              to="/dashboard"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-            >
-              <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              Student Dashboard
-            </Link>
-            <Link
-              to="/admin"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-            >
-              <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              Admin Portal
-            </Link>
-            <Link
-              to="/settings"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-            >
-              <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              Account Settings
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Student Dashboard
+                </Link>
+                <Link
+                  to="/profile"
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                >
+                  <UserCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  My Profile
+                </Link>
+                {isAdmin ? (
+                  <Link
+                    to="/admin"
+                    role="menuitem"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                  >
+                    <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    Admin Portal
+                  </Link>
+                ) : null}
+                <Link
+                  to="/settings"
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                >
+                  <Settings className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Account Settings
+                </Link>
+              </>
+            ) : null}
             <Link
               to="/health"
               role="menuitem"
@@ -199,15 +228,27 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
             </Link>
           </div>
           <div className="border-t border-border pt-1">
-            <Link
-              to="/login"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Switch / Sign In
-            </Link>
+            {user ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handleSignOut()}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sign Out
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sign In
+              </Link>
+            )}
             <Link
               to="/"
               role="menuitem"

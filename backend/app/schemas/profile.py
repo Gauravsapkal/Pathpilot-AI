@@ -1,0 +1,81 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.auth import EducationLevel
+from app.schemas.health import MetaInfo
+
+ProficiencyLevel = Literal["beginner", "intermediate", "advanced"]
+
+
+class SkillItemInput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    proficiency: ProficiencyLevel = "beginner"
+    years_experience: float | None = Field(default=None, ge=0, le=30)
+
+
+class SkillItemOutput(BaseModel):
+    skill_id: uuid.UUID
+    slug: str
+    name: str
+    proficiency: ProficiencyLevel
+    years_experience: float | None = None
+
+
+class ProjectEntry(BaseModel):
+    title: str = Field(min_length=1, max_length=150)
+    description: str = Field(default="", max_length=600)
+    url: str | None = Field(default=None, max_length=300)
+
+
+class ExperienceEntry(BaseModel):
+    role: str = Field(min_length=1, max_length=120)
+    organization: str = Field(min_length=1, max_length=150)
+    duration: str = Field(default="", max_length=80)
+
+
+class CareerPreferences(BaseModel):
+    target_roles: list[str] = Field(default_factory=list, max_length=10)
+    work_modes: list[Literal["remote", "hybrid", "onsite"]] = Field(default_factory=list)
+    preferred_locations: list[str] = Field(default_factory=list, max_length=10)
+    weekly_study_hours: int = Field(default=8, ge=1, le=60)
+
+
+class StudentProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=150)
+    education_level: EducationLevel
+    institution: str | None = Field(default=None, max_length=200)
+    branch: str | None = Field(default=None, max_length=120)
+    graduation_year: int | None = Field(default=None, ge=2000, le=2040)
+    location: str | None = Field(default=None, max_length=150)
+    skills: list[SkillItemInput] = Field(default_factory=list, max_length=50)
+    interests: list[str] = Field(default_factory=list, max_length=25)
+    projects: list[ProjectEntry] = Field(default_factory=list, max_length=20)
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=20)
+    career_preferences: CareerPreferences = Field(default_factory=CareerPreferences)
+
+
+class StudentProfilePayload(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    email: str
+    full_name: str
+    education_level: EducationLevel
+    institution: str | None = None
+    branch: str | None = None
+    graduation_year: int | None = None
+    location: str | None = None
+    skills: list[SkillItemOutput]
+    interests: list[str]
+    projects: list[ProjectEntry]
+    experience: list[ExperienceEntry]
+    career_preferences: CareerPreferences
+    completion_pct: int
+    updated_at: datetime
+
+
+class StudentProfileResponse(BaseModel):
+    data: StudentProfilePayload
+    meta: MetaInfo

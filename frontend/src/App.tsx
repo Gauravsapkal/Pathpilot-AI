@@ -1,15 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { RequireAuth, RequireRole, RequireVerified } from "@/components/shared/RouteGuards";
+import { AuthProvider } from "@/lib/auth";
 import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { CareersPage } from "@/pages/CareersPage";
 import { HealthPage } from "@/pages/HealthPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { ProfilePage } from "@/pages/ProfilePage";
 import { RegisterPage } from "@/pages/RegisterPage";
+import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { StudentDashboardPage } from "@/pages/StudentDashboardPage";
+import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,20 +28,63 @@ const queryClient = new QueryClient({
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/dashboard" element={<StudentDashboardPage />} />
-          <Route path="/admin" element={<AdminDashboardPage />} />
-          <Route path="/careers" element={<CareersPage />} />
-          <Route path="/jobs" element={<JobsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/health" element={<HealthPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/careers" element={<CareersPage />} />
+            <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/health" element={<HealthPage />} />
+
+            <Route
+              path="/dashboard"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <StudentDashboardPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <ProfilePage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <RequireAuth>
+                  <SettingsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <RequireRole allowedRoles={["admin", "super_admin"]}>
+                      <AdminDashboardPage />
+                    </RequireRole>
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

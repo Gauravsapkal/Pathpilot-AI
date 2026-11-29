@@ -1,0 +1,135 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
+import * as React from "react";
+import { useForm } from "react-hook-form";
+import { Link, useSearchParams } from "react-router-dom";
+import { z } from "zod";
+
+import { PublicFooter, PublicNavbar } from "@/components/shared/PublicNav";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ApiError, apiRequest } from "@/lib/api";
+
+const resetSchema = z.object({
+  token: z.string().min(16, "Enter the password reset token"),
+  newPassword: z
+    .string()
+    .min(10, "Password must be at least 10 characters")
+    .regex(/[A-Z]/, "Include at least one uppercase letter")
+    .regex(/[0-9]/, "Include at least one number"),
+});
+
+type ResetFormValues = z.infer<typeof resetSchema>;
+
+export function ResetPasswordPage() {
+  const [searchParams] = useSearchParams();
+  const [doneMessage, setDoneMessage] = React.useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ResetFormValues>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: {
+      token: searchParams.get("token") ?? "",
+      newPassword: "",
+    },
+  });
+
+  const onSubmit = async (values: ResetFormValues) => {
+    setErrorMessage(null);
+    try {
+      const res = await apiRequest<{ message: string }>("/auth/reset-password", {
+        method: "POST",
+        skipAuthRefresh: true,
+        body: JSON.stringify({
+          token: values.token.trim(),
+          new_password: values.newPassword,
+        }),
+      });
+      setDoneMessage(res.data.message);
+    } catch (err) {
+      setErrorMessage(err instanceof ApiError ? err.message : "Failed to reset password.");
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background">
+      <PublicNavbar />
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-12"
+      >
+        <Card className="shadow-elevated">
+          <CardHeader>
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+              <KeyRound className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <CardTitle className="font-display text-2xl font-bold">Set a new password</CardTitle>
+            <CardDescription>
+              Updating your password automatically revokes all existing active sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {doneMessage ? (
+              <div
+                role="status"
+                className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950"
+              >
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <span>{doneMessage}</span>
+                </div>
+                <Button asChild size="sm">
+                  <Link to="/login">Sign In with New Password</Link>
+                </Button>
+              </div>
+            ) : null}
+
+            {errorMessage ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <span>{errorMessage}</span>
+              </div>
+            ) : null}
+
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="rp-token">Reset token</Label>
+                <Input id="rp-token" hasError={Boolean(errors.token)} {...register("token")} />
+                {errors.token ? (
+                  <p className="text-xs text-red-600">{errors.token.message}</p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rp-pass">New password</Label>
+                <Input
+                  id="rp-pass"
+                  type="password"
+                  hasError={Boolean(errors.newPassword)}
+                  {...register("newPassword")}
+                />
+                {errors.newPassword ? (
+                  <p className="text-xs text-red-600">{errors.newPassword.message}</p>
+                ) : null}
+              </div>
+
+              <Button type="submit" variant="accent" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Updating..." : "Update Password"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

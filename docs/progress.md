@@ -6,61 +6,81 @@
 ## Phase 1 — Project Foundation and Environment Setup
 **Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `f2cbc3a`
 
+## Phase 2 — Premium UI/UX and Design System
+**Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `47c0f8c`
+
 ---
 
-## Phase 2 — Premium UI/UX and Design System
-**Status:** Complete (Awaiting User Approval to Begin Phase 3)  
+## Phase 3 — Authentication, Authorization and Student Profiles
+**Status:** Complete (Awaiting User Approval to Begin Phase 4)  
 **Date:** 2026-11-29
 
 ### 1. Files Created / Modified
-- **Design Tokens & Typography:**
-  - [index.html](file:///e:/GitHub%20Projects/PathpailotAi/frontend/index.html) (Inter & Manrope fonts)
-  - [index.css](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/index.css) & [tailwind.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tailwind.config.ts) (Indigo/Purple SaaS tokens, light neutral surfaces, soft/elevated shadows)
-- **Reusable UI Primitives (`frontend/src/components/ui/`):**
-  - [button.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/button.tsx), [badge.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/badge.tsx), [card.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/card.tsx), [input.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/input.tsx), [label.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/label.tsx), [select.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/select.tsx), [textarea.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/textarea.tsx), [checkbox.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/checkbox.tsx), [progress.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/progress.tsx), [skeleton.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/skeleton.tsx), [tabs.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/tabs.tsx), [modal.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/modal.tsx), [table.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/table.tsx)
-- **Shared Navigation, Layout, Charts & Demo Fixtures (`frontend/src/components/shared/`, `frontend/src/data/`):**
-  - [demoData.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/data/demoData.ts) (clearly labelled sample data for Phase 2 UI only)
-  - [DemoBanner.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/DemoBanner.tsx), [SearchBar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/SearchBar.tsx), [States.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/States.tsx) (`EmptyState`, `LoadingState`, `ErrorState`), [Charts.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Charts.tsx)
-  - [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx) (`NotificationMenu`, `ProfileMenu`), [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [Header.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Header.tsx), [AppShell.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/AppShell.tsx), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx)
-- **Pages & Routing (`frontend/src/pages/`, `frontend/src/App.tsx`):**
-  - [LandingPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LandingPage.tsx) (`/`)
-  - [LoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LoginPage.tsx) (`/login`)
-  - [RegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RegisterPage.tsx) (`/register`)
-  - [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx) (`/dashboard`)
-  - [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx) (`/admin`)
-  - [CareersPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/CareersPage.tsx) (`/careers`)
-  - [JobsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/JobsPage.tsx) (`/jobs`)
-  - [SettingsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/SettingsPage.tsx) (`/settings`)
-  - [HealthPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/HealthPage.tsx) (`/health`)
-  - [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
-- **Tests:**
-  - [health.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/health.spec.ts) (updated to `/health`)
-  - [phase2-design.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase2-design.spec.ts)
+- **Backend Infrastructure & Config:**
+  - [pyproject.toml](file:///e:/GitHub%20Projects/PathpailotAi/backend/pyproject.toml) (`argon2-cffi`, `PyJWT`, `email-validator`), [.dockerignore](file:///e:/GitHub%20Projects/PathpailotAi/backend/.dockerignore)
+  - [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py), [docker-compose.yml](file:///e:/GitHub%20Projects/PathpailotAi/docker-compose.yml), [.env.example](file:///e:/GitHub%20Projects/PathpailotAi/.env.example)
+- **Backend Security, Models & Migrations:**
+  - [security.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/security.py) (Argon2id password hashing, SHA-256 token hashing, JWT access tokens)
+  - [rate_limit.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/rate_limit.py) (Redis-backed sliding/fixed window rate limiting with thread-safe fallback)
+  - [deps.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/deps.py) (`get_current_user`, `require_verified_user`, `require_roles`, `verify_cookie_origin`)
+  - [auth.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/auth.py), [profile.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/profile.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
+  - [0002_phase3_auth_and_profiles.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0002_phase3_auth_and_profiles.py)
+- **Backend Schemas, Services, Routers & CLI:**
+  - [auth.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/auth.py), [profile.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/profile.py)
+  - [email_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/email_service.py), [auth_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/auth_service.py), [profile_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/profile_service.py)
+  - [auth.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/auth.py), [users.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/users.py), [profiles.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/profiles.py), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
+  - [cli.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/cli.py) (`python -m app.cli create-admin`)
+  - [conftest.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/conftest.py), [test_auth_and_profiles.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_auth_and_profiles.py)
+- **Frontend Auth, Guards & Profile Integration:**
+  - [api.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/api.ts), [auth.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/auth.tsx), [RouteGuards.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/RouteGuards.tsx)
+  - [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx), [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
+  - [LoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LoginPage.tsx), [RegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RegisterPage.tsx), [VerifyEmailPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/VerifyEmailPage.tsx), [ResetPasswordPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ResetPasswordPage.tsx), [ProfilePage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ProfilePage.tsx)
+  - [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx), [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx), [SettingsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/SettingsPage.tsx)
+  - [phase2-design.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase2-design.spec.ts), [phase3-auth.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase3-auth.spec.ts), [.dockerignore](file:///e:/GitHub%20Projects/PathpailotAi/frontend/.dockerignore)
 
 ### 2. Database Changes
-- None in Phase 2 (no backend schema modifications).
+- Applied Alembic migration `0002_phase3_auth_and_profiles` to PostgreSQL 16, adding tables: `users`, `refresh_tokens`, `email_verification_tokens`, `password_reset_tokens`, `skills`, `student_profiles`, `student_skills`.
 
-### 3. API Endpoints
-- No new backend endpoints in Phase 2; existing `/api/v1/health` and `/api/v1/health/ready` remain unchanged and verified via `/health`.
+### 3. API Endpoints Implemented
+- `POST /api/v1/auth/register` (student-only, `age_confirmed` required, rate-limited)
+- `POST /api/v1/auth/verify-email` & `POST /api/v1/auth/resend-verification`
+- `POST /api/v1/auth/login` (returns JWT access token + sets `HttpOnly` refresh cookie `pathpilot_refresh`, rate-limited)
+- `POST /api/v1/auth/refresh` (token rotation + reuse family revocation)
+- `POST /api/v1/auth/logout`
+- `POST /api/v1/auth/forgot-password` & `POST /api/v1/auth/reset-password`
+- `GET /api/v1/users/me` & `PATCH /api/v1/users/me/preferences`
+- `GET /api/v1/users` (`admin` / `super_admin`) & `PATCH /api/v1/users/{user_id}/role` (`super_admin`)
+- `GET /api/v1/profiles/me`, `PUT /api/v1/profiles/me`, `GET /api/v1/profiles/{user_id}` (owner or admin only)
 
-### 4. Environment Variables
-- No new environment variables introduced in Phase 2.
+### 4. Environment Variables Added
+- `SECRET_KEY`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `FRONTEND_BASE_URL`, `EMAIL_TRANSPORT`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
 
 ### 5. Tests Executed & Results
-- `npm run lint` (ESLint): **Passed** (`0` errors, `0` warnings).
-- `npm run typecheck` (`tsc --noEmit`): **Passed** (`0` errors).
-- `npm run build` (`tsc -b && vite build`): **Passed** (`dist/` compiled cleanly).
-- `npm run test:e2e` (Playwright Chromium against live Docker Compose `http://localhost:5173`): **Passed** (`3/3` tests — `/health` live backend/DB/Redis check, all 8 Phase 2 routes at `1280px` desktop & `375px` mobile with zero horizontal overflow and zero console/page errors, plus interactive tabs, search, modals with `Escape`, and form validation).
+- `ruff check .` (backend): **Passed** (`0` errors).
+- `mypy app` (backend): **Passed** (`30` source files, `0` errors).
+- `pytest -v` (backend): **Passed (`12/12`)** (`5` health tests + `7` auth/profile/RBAC/rate-limit tests using isolated SQLite in-memory test DB).
+- `alembic upgrade head` in Docker PostgreSQL: **Passed** (`0002_phase3_auth_and_profiles`, `9` tables confirmed).
+- `npm run lint` & `npm run typecheck` & `npm run build` (frontend): **Passed** (`0` errors, `0` warnings).
+- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`5/5`)** — including full end-to-end registration, verification, login, profile persistence (`90% Complete`) across reload, `403` admin restriction for students, and logout.
 
 ### 6. Unresolved Issues
-- Vite production build notes an informational bundle-size hint (>500 kB chunk due to Recharts); route-level lazy loading (`React.lazy`) can be introduced during later optimization phases if desired.
+- None blocking Phase 3. (Local dev uses `EMAIL_TRANSPORT=console`; configure SMTP/Resend and `COOKIE_SECURE=true` before production deployment in Phase 11.)
 
 ### 7. Exact Commands to Run & Test
 ```bash
-# Ensure Docker stack is running
-docker compose up -d --build frontend
+# Start full stack & run migrations
+docker compose up -d --build
+docker compose exec -T backend alembic upgrade head
 
-# Frontend checks & Playwright E2E (from frontend/)
+# Optional: provision an initial super_admin account
+docker compose exec -T backend python -m app.cli create-admin --email admin@pathpilot.dev --password ChangeMePass123 --role super_admin
+
+# Backend checks (from backend/)
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\mypy.exe app
+.\.venv\Scripts\pytest.exe -v
+
+# Frontend checks & E2E (from frontend/)
 npm run lint
 npm run typecheck
 npm run build
@@ -68,4 +88,4 @@ npm run test:e2e
 ```
 
 ### 8. Next Action
-- **Awaiting explicit user approval of Phase 2 before starting Phase 3 — Authentication, Authorization and Student Profiles.**
+- **Awaiting explicit user approval of Phase 3 before starting Phase 4 — Career Assessment Engine.**

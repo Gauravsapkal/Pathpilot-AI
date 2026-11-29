@@ -1,31 +1,38 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
-import { DemoBanner } from "@/components/shared/DemoBanner";
 import { PublicFooter, PublicNavbar } from "@/components/shared/PublicNav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { ApiError, apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z.string().min(1, "Password is required"),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
-  const [previewMessage, setPreviewMessage] = React.useState<string | null>(null);
+  const [serverError, setServerError] = React.useState<string | null>(null);
   const [resetModalOpen, setResetModalOpen] = React.useState(false);
   const [resetEmail, setResetEmail] = React.useState("");
-  const [resetSent, setResetSent] = React.useState(false);
+  const [resetMessage, setResetMessage] = React.useState<string | null>(null);
+  const [resetSubmitting, setResetSubmitting] = React.useState(false);
+
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectFrom = (location.state as { from?: string } | null)?.from;
 
   const {
     register,
@@ -35,10 +42,43 @@ export function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = (values: LoginFormValues) => {
-    setPreviewMessage(
-      `Phase 2 validation passed for ${values.email}. Server-side Argon2id + HttpOnly refresh authentication activates in Phase 3.`
-    );
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError(null);
+    try {
+      const user = await login(values.email, values.password);
+      if (!user.is_verified) {
+        navigate(`/verify-email?email=${encodeURIComponent(user.email)}`, { replace: true });
+        return;
+      }
+      if (redirectFrom) {
+        navigate(redirectFrom, { replace: true });
+        return;
+      }
+      navigate(user.role === "student" ? "/dashboard" : "/admin", { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setServerError(err.message);
+      } else {
+        setServerError("Unable to sign in right now. Please try again.");
+      }
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!resetEmail.trim()) return;
+    setResetSubmitting(true);
+    try {
+      const res = await apiRequest<{ message: string }>("/auth/forgot-password", {
+        method: "POST",
+        skipAuthRefresh: true,
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      });
+      setResetMessage(res.data.message);
+    } catch (err) {
+      setResetMessage(err instanceof ApiError ? err.message : "Could not submit reset request.");
+    } finally {
+      setResetSubmitting(false);
+    }
   };
 
   return (
@@ -49,39 +89,22 @@ export function LoginPage() {
         id="main-content"
         className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-12 sm:px-6"
       >
-        <div className="mb-4">
-          <DemoBanner
-            title="Phase 2 Auth UI Preview"
-            description="Form validation runs via React Hook Form + Zod. Live login connects in Phase 3."
-          />
-        </div>
-
         <Card className="shadow-elevated">
           <CardHeader className="space-y-1.5">
             <CardTitle className="font-display text-2xl font-bold">Welcome back</CardTitle>
             <CardDescription>
-              Sign in to access your career roadmap, saved jobs, and assessment results.
+              Sign in with your verified PathPilot AI account to access your workspace.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {previewMessage ? (
+            {serverError ? (
               <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-900"
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
               >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <div className="space-y-2">
-                  <p>{previewMessage}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" variant="default">
-                      <Link to="/dashboard">Open Student Dashboard</Link>
-                    </Button>
-                    <Button asChild size="sm" variant="outline">
-                      <Link to="/admin">Open Admin View</Link>
-                    </Button>
-                  </div>
-                </div>
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <span>{serverError}</span>
               </div>
             ) : null}
 
@@ -114,7 +137,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setResetSent(false);
+                      setResetMessage(null);
                       setResetModalOpen(true);
                     }}
                     className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
@@ -155,7 +178,7 @@ export function LoginPage() {
               </div>
 
               <Button type="submit" variant="accent" className="w-full" disabled={isSubmitting}>
-                Sign In
+                {isSubmitting ? "Signing In..." : "Sign In"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>
@@ -173,19 +196,23 @@ export function LoginPage() {
       <Modal
         open={resetModalOpen}
         onClose={() => setResetModalOpen(false)}
-        title="Password Reset Preview"
-        description="In Phase 3, this sends a single-use hashed reset link via Mailpit (dev) or SMTP/Resend (prod)."
+        title="Reset Your Password"
+        description="Enter your registered email to receive a single-use password reset link."
         footer={
           <Button type="button" variant="outline" onClick={() => setResetModalOpen(false)}>
             Close
           </Button>
         }
       >
-        {resetSent ? (
-          <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-            Preview recorded: If an account exists for <strong>{resetEmail || "that email"}</strong>,
-            a reset link would be dispatched in Phase 3.
-          </p>
+        {resetMessage ? (
+          <div className="space-y-3">
+            <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{resetMessage}</p>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/reset-password" onClick={() => setResetModalOpen(false)}>
+                Have a reset token? Enter it here
+              </Link>
+            </Button>
+          </div>
         ) : (
           <div className="space-y-3">
             <Label htmlFor="reset-email">Account email</Label>
@@ -200,9 +227,10 @@ export function LoginPage() {
               type="button"
               variant="default"
               className="w-full"
-              onClick={() => setResetSent(true)}
+              disabled={resetSubmitting}
+              onClick={() => void handleForgotPassword()}
             >
-              Simulate Reset Request
+              {resetSubmitting ? "Sending..." : "Send Password Reset Link"}
             </Button>
           </div>
         )}

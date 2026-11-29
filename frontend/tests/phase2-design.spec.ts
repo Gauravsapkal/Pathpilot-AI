@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-const PHASE2_ROUTES = [
+const PUBLIC_DESIGN_ROUTES = [
   { path: "/", heading: /Your Skills\. Your Potential\./i },
   { path: "/login", heading: /Welcome back/i },
   { path: "/register", heading: /Create your student account/i },
-  { path: "/dashboard", heading: /Student Dashboard/i },
-  { path: "/admin", heading: /Admin Operations Portal/i },
+  { path: "/verify-email", heading: /Verify your email/i },
+  { path: "/reset-password", heading: /Set a new password/i },
   { path: "/careers", heading: /Career Exploration/i },
   { path: "/jobs", heading: /Job Discovery/i },
-  { path: "/settings", heading: /Settings & Privacy/i },
 ];
 
-test.describe("Phase 2 Design System & Responsive Routes", () => {
-  test("all Phase 2 routes render without console errors or mobile overflow", async ({ page }) => {
+test.describe("Phase 2 Design System & Protected Route Guards", () => {
+  test("public routes render cleanly without console errors or mobile overflow", async ({
+    page,
+  }) => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
 
@@ -21,7 +22,7 @@ test.describe("Phase 2 Design System & Responsive Routes", () => {
     });
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    for (const route of PHASE2_ROUTES) {
+    for (const route of PUBLIC_DESIGN_ROUTES) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(route.path);
       await expect(page.getByRole("heading", { name: route.heading }).first()).toBeVisible();
@@ -35,6 +36,13 @@ test.describe("Phase 2 Design System & Responsive Routes", () => {
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
+  });
+
+  test("unauthenticated visitors to protected routes redirect to login", async ({ page }) => {
+    for (const protectedPath of ["/dashboard", "/profile", "/admin", "/settings"]) {
+      await page.goto(protectedPath);
+      await expect(page).toHaveURL(/\/login$/);
+    }
   });
 
   test("interactive navigation, tabs, forms, and keyboard-accessible modals work", async ({

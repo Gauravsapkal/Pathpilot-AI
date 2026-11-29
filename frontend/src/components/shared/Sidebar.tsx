@@ -6,12 +6,14 @@ import {
   Settings,
   Shield,
   Sparkles,
+  UserCircle,
   X,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -22,6 +24,7 @@ interface SidebarProps {
 
 const STUDENT_NAV = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+  { label: "My Profile", to: "/profile", icon: UserCircle },
   { label: "Explore Careers", to: "/careers", icon: Compass },
   { label: "Job Discovery", to: "/jobs", icon: Briefcase },
   { label: "Settings", to: "/settings", icon: Settings },
@@ -32,13 +35,15 @@ const ADMIN_NAV = [
   { label: "Admin Overview", to: "/admin", icon: Shield },
   { label: "Careers Catalog", to: "/careers", icon: Compass },
   { label: "Job Providers", to: "/jobs", icon: Briefcase },
-  { label: "Student View", to: "/dashboard", icon: LayoutDashboard },
+  { label: "Student Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Settings", to: "/settings", icon: Settings },
   { label: "System Health", to: "/health", icon: Activity },
 ];
 
 export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
   const location = useLocation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const navItems = mode === "admin" ? ADMIN_NAV : STUDENT_NAV;
 
   const content = (
@@ -101,17 +106,26 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
 
       <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-3.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-foreground">Phase 2 Design Preview</span>
-          <Badge variant="demo">Demo</Badge>
+          <span className="text-xs font-semibold text-foreground">
+            {user ? "Authenticated Session" : "Guest Preview"}
+          </span>
+          <Badge variant={user?.is_verified ? "success" : "secondary"}>
+            {user ? (user.is_verified ? "Verified" : "Unverified") : "Public"}
+          </Badge>
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Switch between Student and Admin shells to review layouts before Phase 3 auth.
-        </p>
-        <Button asChild variant="outline" size="sm" className="w-full">
-          <Link to={mode === "admin" ? "/dashboard" : "/admin"} onClick={onCloseMobile}>
-            {mode === "admin" ? "Open Student View" : "Open Admin View"}
-          </Link>
-        </Button>
+        {isAdmin ? (
+          <Button asChild variant="outline" size="sm" className="w-full">
+            <Link to={mode === "admin" ? "/dashboard" : "/admin"} onClick={onCloseMobile}>
+              {mode === "admin" ? "Switch to Student View" : "Open Admin Portal"}
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm" className="w-full">
+            <Link to={user ? "/profile" : "/login"} onClick={onCloseMobile}>
+              {user ? "Edit Student Profile" : "Sign In to Save Progress"}
+            </Link>
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -123,7 +137,12 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
       </aside>
 
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation"
+        >
           <div className="fixed inset-0 bg-slate-950/40" onClick={onCloseMobile} />
           <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-border bg-card shadow-xl">
             {content}

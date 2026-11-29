@@ -3,19 +3,19 @@ import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const PUBLIC_LINKS = [
   { label: "Careers", to: "/careers" },
   { label: "Jobs", to: "/jobs" },
-  { label: "Student Demo", to: "/dashboard" },
-  { label: "Admin Demo", to: "/admin" },
   { label: "Health", to: "/health" },
 ];
 
 export function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const location = useLocation();
+  const { user } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur">
@@ -58,15 +58,31 @@ export function PublicNavbar() {
               </Link>
             );
           })}
+          {user ? (
+            <Link
+              to={user.role === "student" ? "/dashboard" : "/admin"}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+            >
+              Workspace
+            </Link>
+          ) : null}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/login">Sign In</Link>
-          </Button>
-          <Button asChild variant="accent" size="sm">
-            <Link to="/register">Get Started</Link>
-          </Button>
+          {user ? (
+            <Button asChild variant="accent" size="sm">
+              <Link to={user.role === "student" ? "/dashboard" : "/admin"}>Open Dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/login">Sign In</Link>
+              </Button>
+              <Button asChild variant="accent" size="sm">
+                <Link to="/register">Get Started</Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <Button
@@ -97,16 +113,29 @@ export function PublicNavbar() {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2">
-            <Button asChild variant="outline" className="w-full">
-              <Link to="/login" onClick={() => setMobileOpen(false)}>
-                Sign In
-              </Link>
-            </Button>
-            <Button asChild variant="accent" className="w-full">
-              <Link to="/register" onClick={() => setMobileOpen(false)}>
-                Create Student Account
-              </Link>
-            </Button>
+            {user ? (
+              <Button asChild variant="accent" className="w-full">
+                <Link
+                  to={user.role === "student" ? "/dashboard" : "/admin"}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Open Dashboard
+                </Link>
+              </Button>
+            ) : (
+              <>
+                <Button asChild variant="outline" className="w-full">
+                  <Link to="/login" onClick={() => setMobileOpen(false)}>
+                    Sign In
+                  </Link>
+                </Button>
+                <Button asChild variant="accent" className="w-full">
+                  <Link to="/register" onClick={() => setMobileOpen(false)}>
+                    Create Student Account
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -129,8 +158,8 @@ export function PublicFooter() {
           <Link to="/jobs" className="hover:text-foreground">
             Jobs
           </Link>
-          <Link to="/settings" className="hover:text-foreground">
-            Privacy & Settings
+          <Link to="/profile" className="hover:text-foreground">
+            Student Profile
           </Link>
           <Link to="/health" className="hover:text-foreground">
             System Health

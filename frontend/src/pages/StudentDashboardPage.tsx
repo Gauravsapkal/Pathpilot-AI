@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BookOpen, Briefcase, CheckCircle2, Compass, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -12,33 +13,58 @@ import {
   DEMO_CAREERS,
   DEMO_JOBS,
   DEMO_SKILL_PROGRESS_SERIES,
-  DEMO_STUDENT_PROFILE,
 } from "@/data/demoData";
+import { apiRequest } from "@/lib/api";
+import { type StudentProfileData } from "@/pages/ProfilePage";
 
 export function StudentDashboardPage() {
+  const profileQuery = useQuery({
+    queryKey: ["student-profile-me"],
+    queryFn: () => apiRequest<StudentProfileData>("/profiles/me"),
+  });
+
+  const profile = profileQuery.data?.data;
   const topCareers = DEMO_CAREERS.slice(0, 3);
   const recentJobs = DEMO_JOBS.slice(0, 3);
+  const completionPct = profile?.completion_pct ?? 0;
+  const targetRole = profile?.career_preferences.target_roles[0] ?? "Not selected yet";
+  const weeklyHours = profile?.career_preferences.weekly_study_hours ?? 8;
 
   return (
     <AppShell title="Student Dashboard" mode="student">
-      <DemoBanner />
+      {profile ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-display text-lg font-bold text-foreground">
+              Welcome, {profile.full_name}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {profile.institution || "Add your institution in My Profile"} ·{" "}
+              {profile.skills.length} skills saved
+            </p>
+          </div>
+          <Button asChild size="sm" variant="accent">
+            <Link to="/profile">Edit Student Profile</Link>
+          </Button>
+        </div>
+      ) : null}
 
       <section aria-label="Student summary metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
               <span>Profile Completion</span>
-              <Badge variant="demo">Demo</Badge>
+              <Badge variant="success">Live DB</Badge>
             </CardDescription>
             <CardTitle className="font-display text-2xl font-extrabold">
-              {DEMO_STUDENT_PROFILE.profileCompletion}%
+              {profileQuery.isPending ? "..." : `${completionPct}%`}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Progress value={DEMO_STUDENT_PROFILE.profileCompletion} label="Profile completion" />
-            <p className="mt-2 text-xs text-muted-foreground">
-              {DEMO_STUDENT_PROFILE.educationLevel}
-            </p>
+            <Progress value={completionPct} label="Profile completion" />
+            <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
+              <Link to="/profile">Update profile details</Link>
+            </Button>
           </CardContent>
         </Card>
 
@@ -48,16 +74,14 @@ export function StudentDashboardPage() {
               <span>Target Career Track</span>
               <Target className="h-4 w-4 text-indigo-600" aria-hidden="true" />
             </CardDescription>
-            <CardTitle className="font-display text-xl font-extrabold">
-              {DEMO_STUDENT_PROFILE.targetCareer}
-            </CardTitle>
+            <CardTitle className="font-display text-xl font-extrabold">{targetRole}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-xs text-muted-foreground">
-              Top match score: <strong className="text-indigo-700">89% (Demo)</strong>
+              Saved skills: <strong>{profile?.skills.length ?? 0}</strong>
             </p>
             <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
-              <Link to="/careers">Compare careers</Link>
+              <Link to="/careers">Explore career catalog</Link>
             </Button>
           </CardContent>
         </Card>
@@ -65,17 +89,16 @@ export function StudentDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Roadmap Progress</span>
+              <span>Weekly Study Goal</span>
               <BookOpen className="h-4 w-4 text-purple-600" aria-hidden="true" />
             </CardDescription>
             <CardTitle className="font-display text-2xl font-extrabold">
-              {DEMO_STUDENT_PROFILE.roadmapCompletion}%
+              {weeklyHours} hrs/wk
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Progress value={DEMO_STUDENT_PROFILE.roadmapCompletion} label="Roadmap progress" />
-            <p className="mt-2 text-xs text-muted-foreground">
-              {DEMO_STUDENT_PROFILE.weeklyStudyHours} hrs/week study target
+            <p className="text-xs text-muted-foreground">
+              Interactive learning roadmaps connect in Phase 6.
             </p>
           </CardContent>
         </Card>
@@ -83,11 +106,11 @@ export function StudentDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Sample Job Matches</span>
+              <span>Job Discovery Shell</span>
               <Briefcase className="h-4 w-4 text-emerald-600" aria-hidden="true" />
             </CardDescription>
             <CardTitle className="font-display text-2xl font-extrabold">
-              {DEMO_JOBS.length} Preview Roles
+              {DEMO_JOBS.length} Sample Roles
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -101,14 +124,17 @@ export function StudentDashboardPage() {
         </Card>
       </section>
 
+      <DemoBanner
+        title="Upcoming Modules Preview (Phases 5–7)"
+        description="Your profile metrics above come live from PostgreSQL. The recommendation chart and job cards below remain Phase 2 preview fixtures until Phases 5–7."
+      />
+
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
               <CardTitle>Skill Readiness Progression</CardTitle>
-              <CardDescription>
-                Weekly preparation trend across Python, SQL, and Analytics (Demo Data)
-              </CardDescription>
+              <CardDescription>Sample weekly trend (Demo Preview Chart)</CardDescription>
             </div>
             <Badge variant="demo">Demo Chart</Badge>
           </CardHeader>
@@ -120,8 +146,8 @@ export function StudentDashboardPage() {
         <Card className="lg:col-span-5">
           <CardHeader className="flex flex-row items-start justify-between gap-2">
             <div>
-              <CardTitle>Top Career Recommendations</CardTitle>
-              <CardDescription>Explainable match scores preview</CardDescription>
+              <CardTitle>Career Catalog Preview</CardTitle>
+              <CardDescription>Full scoring activates in Phase 5</CardDescription>
             </div>
             <Button asChild variant="outline" size="sm">
               <Link to="/careers">
@@ -141,7 +167,7 @@ export function StudentDashboardPage() {
                     <Compass className="h-4 w-4 text-indigo-600" aria-hidden="true" />
                     <span className="font-semibold text-foreground">{career.title}</span>
                   </div>
-                  <Badge variant="default">{career.matchScore}% Match</Badge>
+                  <Badge variant="demo">{career.matchScore}% Demo</Badge>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground">{career.summary}</p>
               </div>
@@ -154,9 +180,7 @@ export function StudentDashboardPage() {
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Curated Opportunity Shell</CardTitle>
-            <CardDescription>
-              Preview cards showing attribution, work mode, and skill overlap
-            </CardDescription>
+            <CardDescription>Sample layout for Phase 7 real-time job feeds</CardDescription>
           </div>
           <Button asChild variant="accent" size="sm">
             <Link to="/jobs">Explore Job Board</Link>

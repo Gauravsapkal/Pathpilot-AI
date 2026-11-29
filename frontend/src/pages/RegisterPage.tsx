@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
-import { DemoBanner } from "@/components/shared/DemoBanner";
 import { PublicFooter, PublicNavbar } from "@/components/shared/PublicNav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 const registerSchema = z
   .object({
@@ -44,12 +45,14 @@ const registerSchema = z
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
-  const [submittedEmail, setSubmittedEmail] = React.useState<string | null>(null);
+  const [registeredEmail, setRegisteredEmail] = React.useState<string | null>(null);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const { registerAccount } = useAuth();
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -58,8 +61,24 @@ export function RegisterPage() {
     },
   });
 
-  const onSubmit = (values: RegisterFormValues) => {
-    setSubmittedEmail(values.email);
+  const onSubmit = async (values: RegisterFormValues) => {
+    setServerError(null);
+    try {
+      const user = await registerAccount({
+        full_name: values.fullName,
+        email: values.email,
+        education_level: values.educationLevel,
+        password: values.password,
+        age_confirmed: values.ageConfirmed,
+      });
+      setRegisteredEmail(user.email);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setServerError(err.message);
+      } else {
+        setServerError("Registration failed. Please try again.");
+      }
+    }
   };
 
   return (
@@ -70,25 +89,28 @@ export function RegisterPage() {
         id="main-content"
         className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-10 sm:px-6"
       >
-        <div className="mb-4">
-          <DemoBanner
-            title="Student Registration Preview"
-            description="Public registration creates student accounts only. Email verification & Argon2id persistence activate in Phase 3."
-          />
-        </div>
-
         <Card className="shadow-elevated">
           <CardHeader>
             <CardTitle className="font-display text-2xl font-bold">
               Create your student account
             </CardTitle>
             <CardDescription>
-              Private profile by default · Requires email verification in Phase 3.
+              Private profile by default · Email verification required before full workspace access.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {submittedEmail ? (
+            {serverError ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <span>{serverError}</span>
+              </div>
+            ) : null}
+
+            {registeredEmail ? (
               <div
                 role="status"
                 className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"
@@ -96,16 +118,23 @@ export function RegisterPage() {
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                   <div>
-                    <p className="font-semibold">Registration inputs validated (UI Preview)</p>
+                    <p className="font-semibold">Account created! Verify your email to continue.</p>
                     <p className="mt-1 text-emerald-900">
-                      In Phase 3, a verification link will be sent to{" "}
-                      <strong>{submittedEmail}</strong> before unlocking protected student APIs.
+                      A verification link has been dispatched to <strong>{registeredEmail}</strong>{" "}
+                      (check backend console logs in local dev mode).
                     </p>
                   </div>
                 </div>
-                <Button asChild size="sm" variant="default">
-                  <Link to="/dashboard">Preview Student Dashboard</Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="default">
+                    <Link to={`/verify-email?email=${encodeURIComponent(registeredEmail)}`}>
+                      Go to Email Verification
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/login">Sign In</Link>
+                  </Button>
+                </div>
               </div>
             ) : null}
 
@@ -202,8 +231,8 @@ export function RegisterPage() {
                 ) : null}
               </div>
 
-              <Button type="submit" variant="accent" className="w-full">
-                Create Student Account
+              <Button type="submit" variant="accent" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Creating Account..." : "Create Student Account"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>

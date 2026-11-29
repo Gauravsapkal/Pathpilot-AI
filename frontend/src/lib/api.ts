@@ -30,14 +30,90 @@ export interface ApiEnvelope<T> {
   };
 }
 
-export async function fetchHealth(): Promise<ApiEnvelope<HealthData>> {
-  const response = await fetch(`${API_BASE_URL}/health`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error(`Health check returned HTTP ${response.status}`);
+export interface ApiErrorEnvelope {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Array<{ field?: string; issue?: string }>;
+  };
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, message: string, code = "API_ERROR") {
+    super(message);
+    this.status = status;
+    this.code = code;
   }
-  return response.json() as Promise<ApiEnvelope<HealthData>>;
+}
+
+let getTokenFn: () => string | null = () => null;
+let refreshTokenFn: () => Promise<string | null> = async () => null;
+
+export function bindAuthTokenHandlers(
+  getToken: () => string | null,
+  refreshToken: () => Promise<string | null>
+) {
+  getTokenFn = getToken;
+  refreshTokenFn = refreshToken;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit & { skipAuthRefresh?: boolean } = {}
+): Promise<ApiEnvelope<T>> {
+  const { skipAuthRefresh = false, headers: customHeaders, ...rest } = options;
+
+  const execute = async (tokenOverride?: string | null) => {
+    const token = tokenOverride !== undefined ? tokenOverride : getTokenFn();
+    const headers = new Headers(customHeaders);
+    headers.set("Accept", "application/json");
+    if (rest.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    return fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      headers,
+      credentials: "include",
+    });
+  };
+
+  let response = await execute();
+  if (response.status === 401 && !skipAuthRefresh) {
+    const freshToken = await refreshTokenFn();
+    if (freshToken) {
+      response = await execute(freshToken);
+    }
+  }
+
+  if (!response.ok) {
+    let errorMessage = `Request failed with HTTP ${response.status}`;
+    let errorCode = `HTTP_${response.status}`;
+    try {
+      const parsed = (await response.json()) as ApiErrorEnvelope;
+      if (parsed.error?.message) {
+        errorMessage = parsed.error.message;
+      }
+      if (parsed.error?.code) {
+        errorCode = parsed.error.code;
+      }
+    } catch {
+      // Non-JSON error body
+    }
+    throw new ApiError(response.status, errorMessage, errorCode);
+  }
+
+  return response.json() as Promise<ApiEnvelope<T>>;
+}
+
+export async function fetchHealth(): Promise<ApiEnvelope<HealthData>> {
+  return apiRequest<HealthData>("/health", { skipAuthRefresh: true });
 }
 
 export async function fetchReadiness(): Promise<{

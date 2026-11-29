@@ -22,12 +22,31 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
 
+    secret_key: str = "dev-secret-key-change-in-production-min-32"
+    jwt_secret_key: str = "dev-jwt-secret-key-change-in-production-min-32"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 7
+    email_verification_expire_hours: int = 24
+    password_reset_expire_minutes: int = 30
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+
+    frontend_base_url: str = "http://localhost:5173"
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     database_url: str = Field(
         default="postgresql+psycopg://pathpilot:pathpilot@localhost:5432/pathpilot"
     )
     redis_url: str = Field(default="redis://localhost:6379/0")
+    rate_limit_enabled: bool = True
+
+    email_transport: Literal["console", "smtp", "disabled"] = "console"
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    email_from: str = "noreply@pathpilot.local"
 
     @property
     def allowed_origins_list(self) -> list[str]:

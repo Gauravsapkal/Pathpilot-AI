@@ -1,0 +1,434 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Plus, Save, Trash2 } from "lucide-react";
+import * as React from "react";
+
+import { AppShell } from "@/components/shared/AppShell";
+import { ErrorState, LoadingState } from "@/components/shared/States";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Select } from "@/components/ui/select";
+import { ApiError, apiRequest } from "@/lib/api";
+import { type EducationLevel } from "@/lib/auth";
+
+export interface StudentSkillEntry {
+  name: string;
+  proficiency: "beginner" | "intermediate" | "advanced";
+  years_experience: number | null;
+}
+
+export interface StudentProfileData {
+  id: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  education_level: EducationLevel;
+  institution: string | null;
+  branch: string | null;
+  graduation_year: number | null;
+  location: string | null;
+  skills: Array<{
+    skill_id: string;
+    slug: string;
+    name: string;
+    proficiency: "beginner" | "intermediate" | "advanced";
+    years_experience: number | null;
+  }>;
+  interests: string[];
+  projects: Array<{ title: string; description: string; url?: string | null }>;
+  experience: Array<{ role: string; organization: string; duration: string }>;
+  career_preferences: {
+    target_roles: string[];
+    work_modes: Array<"remote" | "hybrid" | "onsite">;
+    preferred_locations: string[];
+    weekly_study_hours: number;
+  };
+  completion_pct: number;
+  updated_at: string;
+}
+
+export function ProfilePage() {
+  const queryClient = useQueryClient();
+  const profileQuery = useQuery({
+    queryKey: ["student-profile-me"],
+    queryFn: () => apiRequest<StudentProfileData>("/profiles/me"),
+  });
+
+  const [fullName, setFullName] = React.useState("");
+  const [educationLevel, setEducationLevel] = React.useState<EducationLevel>("undergraduate");
+  const [institution, setInstitution] = React.useState("");
+  const [branch, setBranch] = React.useState("");
+  const [graduationYear, setGraduationYear] = React.useState("");
+  const [location, setLocation] = React.useState("");
+  const [interestsText, setInterestsText] = React.useState("");
+  const [targetRolesText, setTargetRolesText] = React.useState("");
+  const [weeklyHours, setWeeklyHours] = React.useState("10");
+  const [skills, setSkills] = React.useState<StudentSkillEntry[]>([]);
+  const [newSkillName, setNewSkillName] = React.useState("");
+  const [newSkillProficiency, setNewSkillProficiency] = React.useState<
+    "beginner" | "intermediate" | "advanced"
+  >("intermediate");
+  const [projects, setProjects] = React.useState<
+    Array<{ title: string; description: string; url?: string | null }>
+  >([]);
+  const [newProjectTitle, setNewProjectTitle] = React.useState("");
+  const [savedBanner, setSavedBanner] = React.useState(false);
+
+  React.useEffect(() => {
+    const p = profileQuery.data?.data;
+    if (!p) return;
+    setFullName(p.full_name);
+    setEducationLevel(p.education_level);
+    setInstitution(p.institution ?? "");
+    setBranch(p.branch ?? "");
+    setGraduationYear(p.graduation_year ? String(p.graduation_year) : "");
+    setLocation(p.location ?? "");
+    setInterestsText(p.interests.join(", "));
+    setTargetRolesText(p.career_preferences.target_roles.join(", "));
+    setWeeklyHours(String(p.career_preferences.weekly_study_hours || 10));
+    setSkills(
+      p.skills.map((s) => ({
+        name: s.name,
+        proficiency: s.proficiency,
+        years_experience: s.years_experience,
+      }))
+    );
+    setProjects(p.projects);
+  }, [profileQuery.data]);
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<StudentProfileData>("/profiles/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          full_name: fullName.trim(),
+          education_level: educationLevel,
+          institution: institution.trim() || null,
+          branch: branch.trim() || null,
+          graduation_year: graduationYear ? Number(graduationYear) : null,
+          location: location.trim() || null,
+          skills,
+          interests: interestsText
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          projects,
+          experience: profileQuery.data?.data.experience ?? [],
+          career_preferences: {
+            target_roles: targetRolesText
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+            work_modes: ["remote", "hybrid"],
+            preferred_locations: location.trim() ? [location.trim()] : [],
+            weekly_study_hours: Math.max(1, Math.min(60, Number(weeklyHours) || 10)),
+          },
+        }),
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["student-profile-me"], res);
+      setSavedBanner(true);
+    },
+  });
+
+  const addSkill = () => {
+    const clean = newSkillName.trim();
+    if (!clean) return;
+    if (skills.some((s) => s.name.toLowerCase() === clean.toLowerCase())) return;
+    setSkills((prev) => [...prev, { name: clean, proficiency: newSkillProficiency, years_experience: 1 }]);
+    setNewSkillName("");
+  };
+
+  const addProject = () => {
+    const clean = newProjectTitle.trim();
+    if (!clean) return;
+    setProjects((prev) => [...prev, { title: clean, description: "Student portfolio project" }]);
+    setNewProjectTitle("");
+  };
+
+  if (profileQuery.isPending) {
+    return (
+      <AppShell title="My Student Profile" mode="student">
+        <LoadingState rows={5} />
+      </AppShell>
+    );
+  }
+
+  if (profileQuery.isError) {
+    return (
+      <AppShell title="My Student Profile" mode="student">
+        <ErrorState
+          description={
+            profileQuery.error instanceof ApiError
+              ? profileQuery.error.message
+              : "Could not load your student profile."
+          }
+          onRetry={() => void profileQuery.refetch()}
+        />
+      </AppShell>
+    );
+  }
+
+  const profile = profileQuery.data.data;
+
+  return (
+    <AppShell title="My Student Profile" mode="student">
+      <Card className="border-indigo-100">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="font-display text-xl">Profile Completion</CardTitle>
+            <CardDescription>
+              Your profile stays private by default and powers personalized recommendations.
+            </CardDescription>
+          </div>
+          <Badge variant="default" className="w-fit text-sm">
+            {profile.completion_pct}% Complete
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <Progress value={profile.completion_pct} label="Profile completion percentage" />
+        </CardContent>
+      </Card>
+
+      {savedBanner ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+          Profile saved to PostgreSQL ({profile.completion_pct}% complete).
+        </div>
+      ) : null}
+
+      {saveMutation.isError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          {saveMutation.error instanceof ApiError
+            ? saveMutation.error.message
+            : "Could not save profile."}
+        </div>
+      ) : null}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSavedBanner(false);
+          saveMutation.mutate();
+        }}
+        className="space-y-6"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle>Academic &amp; Location Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-name">Full name</Label>
+              <Input
+                id="prof-name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-edu">Education level</Label>
+              <Select
+                id="prof-edu"
+                value={educationLevel}
+                onChange={(e) => setEducationLevel(e.target.value as EducationLevel)}
+              >
+                <option value="class_10">School (Class 10)</option>
+                <option value="class_12">School (Class 12)</option>
+                <option value="diploma">Diploma</option>
+                <option value="undergraduate">Undergraduate</option>
+                <option value="postgraduate">Postgraduate</option>
+                <option value="graduate_fresher">Graduate / Fresher</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-inst">Institution</Label>
+              <Input
+                id="prof-inst"
+                value={institution}
+                onChange={(e) => setInstitution(e.target.value)}
+                placeholder="e.g., Pune Institute of Technology"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-branch">Branch / Stream</Label>
+              <Input
+                id="prof-branch"
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                placeholder="e.g., Computer Science"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-year">Graduation year</Label>
+              <Input
+                id="prof-year"
+                type="number"
+                value={graduationYear}
+                onChange={(e) => setGraduationYear(e.target.value)}
+                placeholder="2027"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="prof-loc">Location</Label>
+              <Input
+                id="prof-loc"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Pune, India"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Technical Skills &amp; Proficiency</CardTitle>
+            <CardDescription>Add skills used in Phase 5 career recommendations.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                value={newSkillName}
+                onChange={(e) => setNewSkillName(e.target.value)}
+                placeholder="Skill name (e.g., Python, SQL, React)"
+                aria-label="New skill name"
+              />
+              <Select
+                value={newSkillProficiency}
+                onChange={(e) =>
+                  setNewSkillProficiency(
+                    e.target.value as "beginner" | "intermediate" | "advanced"
+                  )
+                }
+                aria-label="New skill proficiency"
+                className="sm:w-44"
+              >
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </Select>
+              <Button type="button" variant="outline" onClick={addSkill}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add Skill
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {skills.map((skill) => (
+                <span
+                  key={skill.name}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
+                >
+                  <span>
+                    {skill.name} · <strong className="capitalize">{skill.proficiency}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${skill.name}`}
+                    onClick={() => setSkills((prev) => prev.filter((s) => s.name !== skill.name))}
+                    className="rounded-full p-0.5 hover:bg-indigo-200/70"
+                  >
+                    <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Interests, Projects &amp; Career Preferences</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="prof-interests">Interests (comma-separated)</Label>
+                <Input
+                  id="prof-interests"
+                  value={interestsText}
+                  onChange={(e) => setInterestsText(e.target.value)}
+                  placeholder="Data Analytics, Backend APIs, Cloud"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="prof-targets">Target career roles (comma-separated)</Label>
+                <Input
+                  id="prof-targets"
+                  value={targetRolesText}
+                  onChange={(e) => setTargetRolesText(e.target.value)}
+                  placeholder="Data Analyst, Python Developer"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="prof-hours">Weekly study hours</Label>
+                <Input
+                  id="prof-hours"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={weeklyHours}
+                  onChange={(e) => setWeeklyHours(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="prof-proj">Add a project title</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="prof-proj"
+                    value={newProjectTitle}
+                    onChange={(e) => setNewProjectTitle(e.target.value)}
+                    placeholder="e.g., Sales SQL Dashboard"
+                  />
+                  <Button type="button" variant="outline" onClick={addProject}>
+                    Add
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {projects.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {projects.map((proj, idx) => (
+                  <Badge key={`${proj.title}-${idx}`} variant="outline" className="gap-1.5 py-1">
+                    {proj.title}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${proj.title}`}
+                      onClick={() => setProjects((prev) => prev.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+
+            <Button type="submit" variant="accent" disabled={saveMutation.isPending}>
+              <Save className="h-4 w-4" aria-hidden="true" />
+              {saveMutation.isPending ? "Saving..." : "Save Profile"}
+            </Button>
+          </CardContent>
+        </Card>
+      </form>
+    </AppShell>
+  );
+}
