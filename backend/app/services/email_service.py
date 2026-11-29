@@ -78,6 +78,38 @@ def send_transactional_email(to_email: str, subject: str, body_text: str, action
             )
         return
 
+    if settings.email_transport == "brevo":
+        if not settings.brevo_api_key:
+            logger.error("Brevo transport enabled without BREVO_API_KEY")
+            return
+        try:
+            resp = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": settings.brevo_api_key,
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                },
+                json={
+                    "sender": {"name": settings.app_name, "email": settings.email_from},
+                    "to": [{"email": to_email}],
+                    "subject": subject,
+                    "textContent": f"{body_text}\n\nLink: {action_url}\n",
+                },
+                timeout=8.0,
+            )
+            if resp.status_code >= 400:
+                logger.error(
+                    "Brevo API delivery failed",
+                    extra={"extra_data": {"recipient": to_email, "status": resp.status_code}},
+                )
+        except Exception as exc:
+            logger.error(
+                "Brevo API delivery error",
+                extra={"extra_data": {"recipient": to_email, "error": str(exc)}},
+            )
+        return
+
     # Console transport (development/test): never emit raw token in production
     _DEV_OUTBOX.append(
         {"to": to_email, "subject": subject, "body": body_text, "action_url": action_url}

@@ -111,3 +111,38 @@ def test_resend_email_transport_dispatches_via_https(monkeypatch: pytest.MonkeyP
     assert captured["url"] == "https://api.resend.com/emails"
     sent_json = captured["kwargs"]["json"]  # type: ignore[index]
     assert sent_json["to"] == ["student@example.edu"]
+
+
+def test_brevo_email_transport_dispatches_via_https(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import email_service
+
+    captured: dict[str, object] = {}
+
+    class _DummyResponse:
+        status_code = 201
+
+    def _fake_post(url: str, **kwargs: object) -> _DummyResponse:
+        captured["url"] = url
+        captured["kwargs"] = kwargs
+        return _DummyResponse()
+
+    monkeypatch.setattr(
+        email_service,
+        "get_settings",
+        lambda: Settings(
+            email_transport="brevo",
+            brevo_api_key="xkeysib-test-123",
+            email_from="gauravsapkal6264@gmail.com",
+        ),
+    )
+    monkeypatch.setattr(email_service.httpx, "post", _fake_post)
+
+    email_service.send_transactional_email(
+        "otherstudent@example.edu",
+        "Verify",
+        "Click below",
+        "https://example.com/verify?token=xyz",
+    )
+    assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
+    sent_json = captured["kwargs"]["json"]  # type: ignore[index]
+    assert sent_json["to"] == [{"email": "otherstudent@example.edu"}]

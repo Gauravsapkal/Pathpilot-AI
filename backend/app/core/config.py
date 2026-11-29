@@ -43,12 +43,13 @@ class Settings(BaseSettings):
     celery_result_backend: str = Field(default="redis://localhost:6379/2")
     rate_limit_enabled: bool = True
 
-    email_transport: Literal["console", "smtp", "resend", "disabled"] = "console"
+    email_transport: Literal["console", "smtp", "resend", "brevo", "disabled"] = "console"
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_user: str = ""
     smtp_password: str = ""
     resend_api_key: str = ""
+    brevo_api_key: str = ""
     email_from: str = "noreply@pathpilot.local"
 
     adzuna_app_id: str = ""
