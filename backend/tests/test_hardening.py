@@ -67,3 +67,12 @@ def test_safe_json_logger_redacts_sensitive_fields() -> None:
     assert "AIzaSySecret" not in output
     assert "[REDACTED]" in output
     assert "/api/v1/health" in output
+
+
+def test_database_url_normalizes_paas_postgres_schemes() -> None:
+    s1 = Settings(database_url="postgres://user:pass@host:5432/db")
+    s2 = Settings(database_url="postgresql://user:pass@host:5432/db")
+    s3 = Settings(database_url="postgresql+psycopg://user:pass@host:5432/db")
+    assert s1.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+    assert s2.database_url == "postgresql+psycopg://user:pass@host:5432/db"
+    assert s3.database_url == "postgresql+psycopg://user:pass@host:5432/db"
