@@ -60,6 +60,7 @@ export function RoadmapPage() {
   const [careerSlug, setCareerSlug] = React.useState(searchParams.get("career") ?? "data-analyst");
   const [weeklyHours, setWeeklyHours] = React.useState("10");
   const [selectedRoadmapId, setSelectedRoadmapId] = React.useState<string | null>(null);
+  const [optimisticCompleted, setOptimisticCompleted] = React.useState<Record<string, boolean>>({});
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -125,12 +126,22 @@ export function RoadmapPage() {
       });
       return { previous };
     },
-    onError: (_err, _vars, context) => {
+    onError: (_err, vars, context) => {
+      setOptimisticCompleted((prev) => {
+        const next = { ...prev };
+        delete next[vars.taskId];
+        return next;
+      });
       if (context?.previous) {
         queryClient.setQueryData(["roadmaps-me"], context.previous);
       }
     },
-    onSuccess: (res) => {
+    onSuccess: (res, vars) => {
+      setOptimisticCompleted((prev) => {
+        const next = { ...prev };
+        delete next[vars.taskId];
+        return next;
+      });
       queryClient.setQueryData<ApiEnvelope<Roadmap[]>>(["roadmaps-me"], (prev) => {
         if (!prev) return prev;
         return {
@@ -320,31 +331,38 @@ export function RoadmapPage() {
                   </CardHeader>
 
                   <CardContent className="space-y-2.5">
-                    {milestone.tasks.map((task) => (
+                    {milestone.tasks.map((task) => {
+                      const isChecked = optimisticCompleted[task.id] ?? task.is_completed;
+                      return (
                       <div
                         key={task.id}
                         className={cn(
                           "flex flex-col gap-2 rounded-xl border px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between",
-                          task.is_completed ? "border-emerald-200 bg-emerald-50/40" : "border-border"
+                          isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-border"
                         )}
                       >
                         <label className="flex cursor-pointer items-start gap-3">
                           <Checkbox
                             className="mt-0.5"
-                            checked={task.is_completed}
+                            checked={isChecked}
                             disabled={toggleMutation.isPending}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const nextVal = e.target.checked;
+                              setOptimisticCompleted((prev) => ({
+                                ...prev,
+                                [task.id]: nextVal,
+                              }));
                               toggleMutation.mutate({
                                 roadmapId: activeRoadmap.id,
                                 taskId: task.id,
-                                isCompleted: e.target.checked,
-                              })
-                            }
+                                isCompleted: nextVal,
+                              });
+                            }}
                           />
                           <span
                             className={cn(
                               "leading-snug",
-                              task.is_completed && "text-muted-foreground line-through"
+                              isChecked && "text-muted-foreground line-through"
                             )}
                           >
                             {task.title}
@@ -368,7 +386,7 @@ export function RoadmapPage() {
                               <ExternalLink className="h-3 w-3" aria-hidden="true" />
                             </a>
                           ))}
-                          {task.is_completed ? (
+                          {isChecked ? (
                             <CheckCircle2
                               className="h-4 w-4 text-emerald-600"
                               aria-label="Completed"
@@ -376,7 +394,8 @@ export function RoadmapPage() {
                           ) : null}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </CardContent>
                 </Card>
               ))}

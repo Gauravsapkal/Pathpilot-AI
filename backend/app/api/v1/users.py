@@ -14,7 +14,7 @@ from app.schemas.auth import (
     UsersListResponse,
 )
 from app.schemas.health import MetaInfo
-from app.services import auth_service
+from app.services import admin_service, auth_service
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -96,9 +96,26 @@ def update_user_role(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Cannot modify another super administrator",
         )
+    previous_role = target.role
+    previous_active = target.is_active
     target.role = payload.role
     if payload.is_active is not None:
         target.is_active = payload.is_active
+    admin_service.record_audit_log(
+        db,
+        actor=actor,
+        action="user.role_updated",
+        resource_type="user",
+        resource_id=str(target.id),
+        changes={
+            "email": target.email,
+            "previous_role": previous_role,
+            "new_role": target.role,
+            "previous_active": previous_active,
+            "is_active": target.is_active,
+        },
+        client_ip=request.client.host if request.client else None,
+    )
     db.commit()
     db.refresh(target)
     return UserResponse(

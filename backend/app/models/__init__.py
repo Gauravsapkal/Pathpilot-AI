@@ -44,7 +44,7 @@ from app.models.roadmap import (
     RoadmapTask,
     SkillProgressLog,
 )
-from app.models.system import PlatformMetadata
+from app.models.system import AuditLog, PlatformMetadata
 
 __all__ = [
     "AIConversation",
@@ -54,6 +54,7 @@ __all__ = [
     "AssessmentQuestion",
     "AssessmentResponse",
     "AssessmentResult",
+    "AuditLog",
     "Base",
     "Career",
     "CareerSkill",
