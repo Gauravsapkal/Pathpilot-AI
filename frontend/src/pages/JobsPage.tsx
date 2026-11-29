@@ -1,18 +1,151 @@
-import { Bookmark, BookmarkCheck, Briefcase, ExternalLink, MapPin } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Bell,
+  Bookmark,
+  BookmarkCheck,
+  Briefcase,
+  CheckCircle2,
+  ClipboardCheck,
+  ExternalLink,
+  MapPin,
+  Radio,
+  Trash2,
+} from "lucide-react";
 import * as React from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { DemoBanner } from "@/components/shared/DemoBanner";
 import { SearchBar } from "@/components/shared/SearchBar";
-import { EmptyState } from "@/components/shared/States";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 import { DEMO_JOBS, type DemoJob } from "@/data/demoData";
+import { ApiError, apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useRealtime } from "@/lib/realtime";
 
-export function JobsPage() {
+type ApplicationStatus =
+  | "saved"
+  | "applied"
+  | "interviewing"
+  | "offer"
+  | "rejected"
+  | "withdrawn";
+
+interface JobSourceStatus {
+  provider_key: string;
+  display_name: string;
+  is_enabled: boolean;
+  health_status: string;
+  last_sync_at: string | null;
+  attribution_text: string;
+}
+
+interface JobSummary {
+  id: string;
+  source_provider: string;
+  source_name: string;
+  attribution_text: string;
+  title: string;
+  company: string;
+  location: string;
+  country: string | null;
+  remote_type: string;
+  employment_type: string;
+  experience_level: string;
+  required_skills: string[];
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  posted_at: string | null;
+  last_verified_at: string;
+  apply_url: string;
+  match_score: number;
+  matched_skills: string[];
+  is_saved: boolean;
+  application_status: ApplicationStatus | null;
+}
+
+interface JobDetail extends JobSummary {
+  description_sanitized: string;
+  expires_at: string | null;
+  match_breakdown: {
+    match_score: number;
+    matched_skills: string[];
+    missing_skills: string[];
+    match_reasons: string[];
+    methodology_note: string;
+  };
+}
+
+interface JobSearchPage {
+  items: JobSummary[];
+  total: number;
+  page: number;
+  page_size: intLike;
+  total_pages: number;
+  sources: JobSourceStatus[];
+}
+type intLike = number;
+
+interface JobApplicationItem {
+  id: string;
+  job_id: string;
+  job_title: string;
+  company: string;
+  location: string;
+  remote_type: string;
+  apply_url: string;
+  source_name: string;
+  attribution_text: string;
+  status: ApplicationStatus;
+  applied_at: string | null;
+  notes: string | null;
+  tracker_notice: string;
+  updated_at: string;
+}
+
+interface JobAlertItem {
+  id: string;
+  keywords: string;
+  location: string | null;
+  remote_type: string | null;
+  frequency: "instant" | "daily" | "weekly";
+  is_active: boolean;
+  created_at: string;
+}
+
+const APP_STATUS_OPTIONS: Array<{ value: ApplicationStatus; label: string }> = [
+  { value: "saved", label: "Saved" },
+  { value: "applied", label: "Applied" },
+  { value: "interviewing", label: "Interviewing" },
+  { value: "offer", label: "Offer" },
+  { value: "rejected", label: "Rejected" },
+  { value: "withdrawn", label: "Withdrawn" },
+];
+
+function formatCompensation(
+  min: number | null,
+  max: number | null,
+  currency: string | null
+): string {
+  if (min == null && max == null) return "Compensation not disclosed";
+  const cur = currency ?? "";
+  if (min != null && max != null && min !== max) {
+    return `${cur} ${min.toLocaleString()} – ${max.toLocaleString()}`.trim();
+  }
+  const single = max ?? min ?? 0;
+  return `${cur} ${single.toLocaleString()}`.trim();
+}
+
+function PublicJobsPreviewShell() {
   const [query, setQuery] = React.useState("");
   const [workMode, setWorkMode] = React.useState("all");
   const [savedIds, setSavedIds] = React.useState<string[]>(["demo-job-1"]);
@@ -39,9 +172,16 @@ export function JobsPage() {
   return (
     <AppShell title="Job Discovery" mode="student">
       <DemoBanner
-        title="Job Discovery Shell (Demo Samples)"
-        description="These cards demonstrate filter controls, attribution badges, and save/apply layout. Real provider feeds (Himalayas, Greenhouse, Lever, Adzuna) connect via Celery sync in Phase 7."
+        title="Sample Preview Mode — Sign In for Live Synced Jobs"
+        description="Unauthenticated visitors see clearly marked sample cards. Sign in with a verified student account to search PostgreSQL-cached real jobs (Himalayas, Greenhouse, Lever, Adzuna), view skill match scores, save jobs, and track applications."
       />
+      <div className="flex justify-end">
+        <Link to="/login">
+          <Button size="sm" variant="accent">
+            Sign In to Discover Real Jobs
+          </Button>
+        </Link>
+      </div>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Tabs
@@ -122,12 +262,13 @@ export function JobsPage() {
                       )}
                     </Button>
                     <Button type="button" size="sm" onClick={() => setSelectedJob(job)}>
-                      View Details
+                      Inspect Role
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-col gap-3 border-t border-border/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0">
                   <div className="flex flex-wrap gap-1.5">
                     {job.skills.map((skill) => (
                       <Badge key={skill} variant="outline">
@@ -146,39 +287,861 @@ export function JobsPage() {
       )}
 
       <Modal
-        open={selectedJob !== null}
+        open={Boolean(selectedJob)}
         onClose={() => setSelectedJob(null)}
-        title={selectedJob?.title ?? ""}
+        title={selectedJob?.title ?? "Job Details"}
         description={
-          selectedJob ? `${selectedJob.company} · ${selectedJob.location}` : undefined
-        }
-        footer={
-          <Button type="button" variant="outline" onClick={() => setSelectedJob(null)}>
-            Close
-          </Button>
+          selectedJob
+            ? `${selectedJob.company} · ${selectedJob.location} · Sample Phase 2 Preview`
+            : undefined
         }
       >
         {selectedJob ? (
-          <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="demo">Demo Preview Only</Badge>
-              <Badge variant="default">{selectedJob.compensation}</Badge>
-              <Badge variant="secondary">{selectedJob.sourceAttribution}</Badge>
+          <div className="space-y-4">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Sign in with a verified student account to inspect real synced postings, save jobs to
+              PostgreSQL, and track your application status.
             </div>
-            <p className="leading-relaxed text-muted-foreground">{selectedJob.description}</p>
-            <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs text-muted-foreground">
-              <p className="flex items-center gap-1.5 font-semibold text-foreground">
-                <ExternalLink className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                Original Apply URL Policy
-              </p>
-              <p className="mt-1">
-                In Phase 7, clicking Apply Now opens the verified employer or provider URL directly
-                and never fakes an automated submission.
-              </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setSelectedJob(null)}>
+                Close
+              </Button>
+              <Link to="/login">
+                <Button variant="accent">Sign In</Button>
+              </Link>
             </div>
           </div>
         ) : null}
       </Modal>
     </AppShell>
   );
+}
+
+function LiveJobsWorkspace() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const { connected } = useRealtime();
+
+  const initialTab = searchParams.get("tab") ?? "discover";
+  const [activeTab, setActiveTab] = React.useState(initialTab);
+  const [query, setQuery] = React.useState("");
+  const [locationFilter, setLocationFilter] = React.useState("");
+  const [remoteType, setRemoteType] = React.useState("");
+  const [employmentType, setEmploymentType] = React.useState("");
+  const [experienceLevel, setExperienceLevel] = React.useState("");
+  const [sortBy, setSortBy] = React.useState<"match" | "recent" | "salary">("match");
+  const [page, setPage] = React.useState(1);
+
+  const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
+  const [trackerStatus, setTrackerStatus] = React.useState<ApplicationStatus>("applied");
+  const [trackerNotes, setTrackerNotes] = React.useState("");
+
+  const [alertKeywords, setAlertKeywords] = React.useState("");
+  const [alertLocation, setAlertLocation] = React.useState("");
+  const [alertRemoteType, setAlertRemoteType] = React.useState("");
+  const [alertFrequency, setAlertFrequency] = React.useState<"instant" | "daily" | "weekly">(
+    "daily"
+  );
+
+  React.useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    if (tabParam && ["discover", "saved", "applications", "alerts"].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (nextTab: string) => {
+    setActiveTab(nextTab);
+    setSearchParams(nextTab === "discover" ? {} : { tab: nextTab });
+  };
+
+  const jobsQuery = useQuery({
+    queryKey: [
+      "jobs-search",
+      query,
+      locationFilter,
+      remoteType,
+      employmentType,
+      experienceLevel,
+      sortBy,
+      page,
+    ],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("q", query.trim());
+      if (locationFilter.trim()) params.set("location", locationFilter.trim());
+      if (remoteType) params.set("remote_type", remoteType);
+      if (employmentType) params.set("employment_type", employmentType);
+      if (experienceLevel) params.set("experience_level", experienceLevel);
+      params.set("sort", sortBy);
+      params.set("page", String(page));
+      params.set("page_size", "12");
+      return apiRequest<JobSearchPage>(`/jobs?${params.toString()}`);
+    },
+  });
+
+  const savedQuery = useQuery({
+    queryKey: ["jobs-saved"],
+    queryFn: () => apiRequest<JobSummary[]>("/jobs/saved"),
+  });
+
+  const applicationsQuery = useQuery({
+    queryKey: ["applications-me"],
+    queryFn: () => apiRequest<JobApplicationItem[]>("/applications/me"),
+  });
+
+  const alertsQuery = useQuery({
+    queryKey: ["job-alerts"],
+    queryFn: () => apiRequest<JobAlertItem[]>("/job-alerts"),
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ["job-detail", selectedJobId],
+    queryFn: () => apiRequest<JobDetail>(`/jobs/${selectedJobId}`),
+    enabled: Boolean(selectedJobId),
+  });
+
+  React.useEffect(() => {
+    if (detailQuery.data?.data) {
+      setTrackerStatus(detailQuery.data.data.application_status ?? "applied");
+    }
+  }, [detailQuery.data]);
+
+  const toggleSaveMutation = useMutation({
+    mutationFn: ({ jobId, isSaved }: { jobId: string; isSaved: boolean }) =>
+      apiRequest<{ job_id: string; is_saved: boolean }>(`/jobs/${jobId}/save`, {
+        method: isSaved ? "DELETE" : "POST",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
+      if (selectedJobId) {
+        void queryClient.invalidateQueries({ queryKey: ["job-detail", selectedJobId] });
+      }
+    },
+  });
+
+  const upsertAppMutation = useMutation({
+    mutationFn: (payload: { job_id: string; status: ApplicationStatus; notes?: string }) =>
+      apiRequest<JobApplicationItem>("/applications", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["applications-me"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
+      if (selectedJobId) {
+        void queryClient.invalidateQueries({ queryKey: ["job-detail", selectedJobId] });
+      }
+    },
+  });
+
+  const updateAppMutation = useMutation({
+    mutationFn: ({
+      applicationId,
+      status,
+      notes,
+    }: {
+      applicationId: string;
+      status?: ApplicationStatus;
+      notes?: string;
+    }) =>
+      apiRequest<JobApplicationItem>(`/applications/${applicationId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, notes }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["applications-me"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+    },
+  });
+
+  const createAlertMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<JobAlertItem>("/job-alerts", {
+        method: "POST",
+        body: JSON.stringify({
+          keywords: alertKeywords.trim(),
+          location: alertLocation.trim() || null,
+          remote_type: alertRemoteType || null,
+          frequency: alertFrequency,
+        }),
+      }),
+    onSuccess: () => {
+      setAlertKeywords("");
+      setAlertLocation("");
+      void queryClient.invalidateQueries({ queryKey: ["job-alerts"] });
+    },
+  });
+
+  const toggleAlertMutation = useMutation({
+    mutationFn: ({ alertId, isActive }: { alertId: string; isActive: boolean }) =>
+      apiRequest<JobAlertItem>(`/job-alerts/${alertId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_active: isActive }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["job-alerts"] });
+    },
+  });
+
+  const deleteAlertMutation = useMutation({
+    mutationFn: (alertId: string) =>
+      apiRequest<void>(`/job-alerts/${alertId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["job-alerts"] });
+    },
+  });
+
+  const searchPage = jobsQuery.data?.data;
+  const savedJobs = savedQuery.data?.data ?? [];
+  const applications = applicationsQuery.data?.data ?? [];
+  const alerts = alertsQuery.data?.data ?? [];
+
+  const renderJobCard = (job: JobSummary) => (
+    <Card key={job.id} className="hover:border-indigo-200">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="purple">{job.source_name}</Badge>
+            <Badge variant="default">{job.remote_type.toUpperCase()}</Badge>
+            <Badge variant="secondary" className="capitalize">
+              {job.employment_type.replace("_", " ")} · {job.experience_level}
+            </Badge>
+            {job.application_status ? (
+              <Badge variant="success" className="capitalize">
+                Status: {job.application_status}
+              </Badge>
+            ) : null}
+          </div>
+          <CardTitle className="text-lg">{job.title}</CardTitle>
+          <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium text-foreground">{job.company}</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              {job.location}
+            </span>
+            <span>{formatCompensation(job.salary_min, job.salary_max, job.salary_currency)}</span>
+          </CardDescription>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={job.match_score >= 70 ? "success" : "default"}>
+            {job.match_score}% Match
+          </Badge>
+          <Button
+            type="button"
+            variant={job.is_saved ? "secondary" : "outline"}
+            size="sm"
+            disabled={toggleSaveMutation.isPending}
+            onClick={() => toggleSaveMutation.mutate({ jobId: job.id, isSaved: job.is_saved })}
+          >
+            {job.is_saved ? (
+              <>
+                <BookmarkCheck className="h-4 w-4 text-indigo-700" aria-hidden="true" />
+                Saved
+              </>
+            ) : (
+              <>
+                <Bookmark className="h-4 w-4" aria-hidden="true" />
+                Save
+              </>
+            )}
+          </Button>
+          <Button type="button" size="sm" onClick={() => setSelectedJobId(job.id)}>
+            Inspect & Track
+          </Button>
+          <a
+            href={job.apply_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+          >
+            Apply Now
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0">
+        <div className="flex flex-wrap gap-1.5">
+          {job.required_skills.length > 0 ? (
+            job.required_skills.map((skill) => (
+              <Badge
+                key={skill}
+                variant={job.matched_skills.includes(skill) ? "success" : "outline"}
+              >
+                {skill}
+              </Badge>
+            ))
+          ) : (
+            <span className="text-xs text-muted-foreground">General skill requirements</span>
+          )}
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {job.attribution_text} · Verified{" "}
+          {new Date(job.last_verified_at).toLocaleDateString()}
+        </span>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <AppShell title="Job Discovery & Applications" mode="student">
+      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            Cached Provider Feed (Zero Request-Time Scraping)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {searchPage?.sources
+              .filter((s) => s.is_enabled)
+              .map((s) => `${s.display_name} (${s.health_status})`)
+              .join(" · ") || "PostgreSQL job index"}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant={connected ? "success" : "secondary"} className="gap-1">
+            <Radio className="h-3 w-3" aria-hidden="true" />
+            {connected ? "WebSocket Live" : "Connecting Live Updates"}
+          </Badge>
+        </div>
+      </div>
+
+      <Tabs
+        value={activeTab}
+        onValueChange={handleTabChange}
+        items={[
+          { id: "discover", label: "Discover Jobs", count: searchPage?.total ?? 0 },
+          { id: "saved", label: "Saved Jobs", count: savedJobs.length },
+          { id: "applications", label: "Applications", count: applications.length },
+          { id: "alerts", label: "Job Alerts", count: alerts.length },
+        ]}
+      />
+
+      {activeTab === "discover" ? (
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="lg:col-span-2">
+                <Label htmlFor="job-search-q" className="sr-only">
+                  Search jobs
+                </Label>
+                <SearchBar
+                  value={query}
+                  onChange={(val) => {
+                    setQuery(val);
+                    setPage(1);
+                  }}
+                  placeholder="Search role, company, or skill..."
+                  ariaLabel="Search live jobs"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="job-location" className="sr-only">
+                  Location
+                </Label>
+                <Input
+                  id="job-location"
+                  value={locationFilter}
+                  onChange={(e) => {
+                    setLocationFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Location (e.g. India, Remote)"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="job-remote" className="sr-only">
+                  Work mode
+                </Label>
+                <Select
+                  id="job-remote"
+                  aria-label="Filter by work mode"
+                  value={remoteType}
+                  onChange={(e) => {
+                    setRemoteType(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All Work Modes</option>
+                  <option value="remote">Remote</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="onsite">Onsite</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="job-emp" className="sr-only">
+                  Employment type
+                </Label>
+                <Select
+                  id="job-emp"
+                  aria-label="Filter by employment type"
+                  value={employmentType}
+                  onChange={(e) => {
+                    setEmploymentType(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All Role Types</option>
+                  <option value="internship">Internship</option>
+                  <option value="full_time">Full Time</option>
+                  <option value="contract">Contract</option>
+                </Select>
+              </div>
+
+              <div className="flex gap-2">
+                <Select
+                  aria-label="Filter by experience level"
+                  value={experienceLevel}
+                  onChange={(e) => {
+                    setExperienceLevel(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All Levels</option>
+                  <option value="internship">Internship</option>
+                  <option value="fresher">Fresher</option>
+                  <option value="entry">Entry</option>
+                  <option value="mid">Mid</option>
+                  <option value="senior">Senior</option>
+                </Select>
+                <Select
+                  aria-label="Sort jobs"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as "match" | "recent" | "salary")}
+                >
+                  <option value="match">Best Match</option>
+                  <option value="recent">Most Recent</option>
+                  <option value="salary">Salary</option>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {jobsQuery.isPending ? (
+            <LoadingState rows={4} />
+          ) : jobsQuery.isError ? (
+            <ErrorState
+              description={
+                jobsQuery.error instanceof ApiError
+                  ? jobsQuery.error.message
+                  : "Could not load synchronized job listings."
+              }
+              onRetry={() => void jobsQuery.refetch()}
+            />
+          ) : !searchPage || searchPage.items.length === 0 ? (
+            <EmptyState
+              icon={<Briefcase className="h-6 w-6" aria-hidden="true" />}
+              title="No matching synchronized jobs found"
+              description="Try clearing your search filters or wait for the next scheduled provider sync."
+              actionLabel="Reset Filters"
+              onAction={() => {
+                setQuery("");
+                setLocationFilter("");
+                setRemoteType("");
+                setEmploymentType("");
+                setExperienceLevel("");
+                setPage(1);
+              }}
+            />
+          ) : (
+            <div className="space-y-4">
+              {searchPage.items.map(renderJobCard)}
+
+              {searchPage.total_pages > 1 ? (
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-xs text-muted-foreground">
+                    Page {searchPage.page} of {searchPage.total_pages} ({searchPage.total} jobs)
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={page >= searchPage.total_pages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === "saved" ? (
+        savedQuery.isPending ? (
+          <LoadingState rows={3} />
+        ) : savedJobs.length === 0 ? (
+          <EmptyState
+            icon={<Bookmark className="h-6 w-6" aria-hidden="true" />}
+            title="No saved jobs yet"
+            description="Bookmark interesting roles from Discover Jobs to keep them handy here."
+            actionLabel="Browse Jobs"
+            onAction={() => handleTabChange("discover")}
+          />
+        ) : (
+          <div className="space-y-4">{savedJobs.map(renderJobCard)}</div>
+        )
+      ) : null}
+
+      {activeTab === "applications" ? (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+            <strong>Self-Reported Application Tracker:</strong> Track your progress manually after
+            applying via external employer or provider links. PathPilot AI does not automatically
+            submit or verify third-party applications.
+          </div>
+
+          {applicationsQuery.isPending ? (
+            <LoadingState rows={3} />
+          ) : applications.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardCheck className="h-6 w-6" aria-hidden="true" />}
+              title="No tracked applications yet"
+              description="Open any job card and choose Inspect & Track to log your application status and interview notes."
+              actionLabel="Discover Jobs"
+              onAction={() => handleTabChange("discover")}
+            />
+          ) : (
+            applications.map((app) => (
+              <Card key={app.id}>
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <CardTitle className="text-base">{app.job_title}</CardTitle>
+                    <CardDescription>
+                      {app.company} · {app.location} · {app.source_name}
+                    </CardDescription>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      aria-label={`Application status for ${app.job_title}`}
+                      value={app.status}
+                      disabled={updateAppMutation.isPending}
+                      onChange={(e) =>
+                        updateAppMutation.mutate({
+                          applicationId: app.id,
+                          status: e.target.value as ApplicationStatus,
+                        })
+                      }
+                      className="w-40"
+                    >
+                      {APP_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <a
+                      href={app.apply_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
+                    >
+                      External Posting
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </CardHeader>
+                {app.notes ? (
+                  <CardContent className="pt-0 text-sm text-muted-foreground">
+                    <strong>Notes:</strong> {app.notes}
+                  </CardContent>
+                ) : null}
+              </Card>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === "alerts" ? (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Create Job Search Alert</CardTitle>
+              <CardDescription>
+                Save keyword & location criteria to highlight new synchronized roles.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (alertKeywords.trim().length >= 2) {
+                    createAlertMutation.mutate();
+                  }
+                }}
+                className="grid gap-3 sm:grid-cols-12 sm:items-end"
+              >
+                <div className="space-y-1 sm:col-span-4">
+                  <Label htmlFor="alert-keywords">Keywords</Label>
+                  <Input
+                    id="alert-keywords"
+                    required
+                    minLength={2}
+                    placeholder="e.g. Python SQL Intern"
+                    value={alertKeywords}
+                    onChange={(e) => setAlertKeywords(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-3">
+                  <Label htmlFor="alert-location">Location (optional)</Label>
+                  <Input
+                    id="alert-location"
+                    placeholder="e.g. India, Remote"
+                    value={alertLocation}
+                    onChange={(e) => setAlertLocation(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="alert-remote">Work mode</Label>
+                  <Select
+                    id="alert-remote"
+                    value={alertRemoteType}
+                    onChange={(e) => setAlertRemoteType(e.target.value)}
+                  >
+                    <option value="">Any</option>
+                    <option value="remote">Remote</option>
+                    <option value="hybrid">Hybrid</option>
+                    <option value="onsite">Onsite</option>
+                  </Select>
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="alert-freq">Frequency</Label>
+                  <Select
+                    id="alert-freq"
+                    value={alertFrequency}
+                    onChange={(e) =>
+                      setAlertFrequency(e.target.value as "instant" | "daily" | "weekly")
+                    }
+                  >
+                    <option value="instant">Instant</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </Select>
+                </div>
+                <div className="sm:col-span-1">
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    className="w-full"
+                    disabled={createAlertMutation.isPending}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {alerts.length === 0 ? (
+            <EmptyState
+              icon={<Bell className="h-6 w-6" aria-hidden="true" />}
+              title="No saved job alerts"
+              description="Create an alert above to track keywords across incoming provider syncs."
+            />
+          ) : (
+            <div className="space-y-3">
+              {alerts.map((alert) => (
+                <Card key={alert.id}>
+                  <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="font-semibold text-foreground">{alert.keywords}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {alert.location || "Any location"} ·{" "}
+                        {alert.remote_type ? alert.remote_type.toUpperCase() : "Any work mode"} ·{" "}
+                        {alert.frequency}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={alert.is_active ? "secondary" : "outline"}
+                        onClick={() =>
+                          toggleAlertMutation.mutate({
+                            alertId: alert.id,
+                            isActive: !alert.is_active,
+                          })
+                        }
+                      >
+                        {alert.is_active ? "Active" : "Paused"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        aria-label={`Delete alert ${alert.keywords}`}
+                        onClick={() => deleteAlertMutation.mutate(alert.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      <Modal
+        open={Boolean(selectedJobId)}
+        onClose={() => {
+          setSelectedJobId(null);
+          setTrackerNotes("");
+        }}
+        title={detailQuery.data?.data.title ?? "Loading Job Details..."}
+        description={
+          detailQuery.data?.data
+            ? `${detailQuery.data.data.company} · ${detailQuery.data.data.location} · ${detailQuery.data.data.source_name}`
+            : undefined
+        }
+      >
+        {detailQuery.isPending ? (
+          <LoadingState rows={3} />
+        ) : detailQuery.data?.data ? (
+          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-indigo-950">
+                  Match Compatibility: {detailQuery.data.data.match_breakdown.match_score}%
+                </span>
+                <Badge variant="purple">{detailQuery.data.data.source_name}</Badge>
+              </div>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-indigo-900">
+                {detailQuery.data.data.match_breakdown.match_reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+              {detailQuery.data.data.match_breakdown.missing_skills.length > 0 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Missing skills:</span>
+                  {detailQuery.data.data.match_breakdown.missing_skills.map((sk) => (
+                    <Badge key={sk} variant="warning">
+                      {sk}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {detailQuery.data.data.match_breakdown.methodology_note}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="text-sm font-semibold text-foreground">Role Description</h4>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                {detailQuery.data.data.description_sanitized ||
+                  "View full role details on the employer's original posting."}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-border p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-foreground">Track Application</h4>
+                <span className="text-[11px] text-muted-foreground">Self-reported status</span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="modal-app-status">Application status</Label>
+                  <Select
+                    id="modal-app-status"
+                    value={trackerStatus}
+                    onChange={(e) => setTrackerStatus(e.target.value as ApplicationStatus)}
+                    className="mt-1"
+                  >
+                    {APP_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="modal-app-notes">Notes (optional)</Label>
+                  <Input
+                    id="modal-app-notes"
+                    value={trackerNotes}
+                    onChange={(e) => setTrackerNotes(e.target.value)}
+                    placeholder="Referral, deadline, prep focus..."
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+
+              {upsertAppMutation.isSuccess ? (
+                <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Application status saved to PostgreSQL.
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <a
+                  href={detailQuery.data.data.apply_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Button type="button" variant="outline">
+                    Open Original Posting
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </a>
+
+                <Button
+                  type="button"
+                  variant="accent"
+                  disabled={upsertAppMutation.isPending}
+                  onClick={() =>
+                    upsertAppMutation.mutate({
+                      job_id: detailQuery.data!.data.id,
+                      status: trackerStatus,
+                      notes: trackerNotes.trim() || undefined,
+                    })
+                  }
+                >
+                  {upsertAppMutation.isPending ? "Saving..." : "Save Application Status"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+    </AppShell>
+  );
+}
+
+export function JobsPage() {
+  const { user, isInitializing } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <AppShell title="Job Discovery" mode="student">
+        <LoadingState rows={4} />
+      </AppShell>
+    );
+  }
+
+  if (!user || !user.is_verified) {
+    return <PublicJobsPreviewShell />;
+  }
+
+  return <LiveJobsWorkspace />;
 }

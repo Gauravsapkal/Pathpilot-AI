@@ -39,6 +39,8 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://pathpilot:pathpilot@localhost:5432/pathpilot"
     )
     redis_url: str = Field(default="redis://localhost:6379/0")
+    celery_broker_url: str = Field(default="redis://localhost:6379/1")
+    celery_result_backend: str = Field(default="redis://localhost:6379/2")
     rate_limit_enabled: bool = True
 
     email_transport: Literal["console", "smtp", "disabled"] = "console"
@@ -47,6 +49,12 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     email_from: str = "noreply@pathpilot.local"
+
+    adzuna_app_id: str = ""
+    adzuna_app_key: str = ""
+    adzuna_country: str = "in"
+    job_sync_interval_minutes: int = 360
+    job_expiry_days: int = 45
 
     @property
     def allowed_origins_list(self) -> list[str]:

@@ -19,6 +19,15 @@ from app.models.career import (
     RecommendationItem,
     RecommendationRun,
 )
+from app.models.job import (
+    Job,
+    JobAlert,
+    JobApplication,
+    JobSource,
+    JobSyncLog,
+    JobView,
+    SavedJob,
+)
 from app.models.profile import Skill, StudentProfile, StudentSkill
 from app.models.roadmap import (
     LearningResource,
@@ -39,6 +48,12 @@ __all__ = [
     "Career",
     "CareerSkill",
     "EmailVerificationToken",
+    "Job",
+    "JobAlert",
+    "JobApplication",
+    "JobSource",
+    "JobSyncLog",
+    "JobView",
     "LearningResource",
     "PasswordResetToken",
     "PlatformMetadata",
@@ -49,6 +64,7 @@ __all__ = [
     "Roadmap",
     "RoadmapMilestone",
     "RoadmapTask",
+    "SavedJob",
     "Skill",
     "SkillProgressLog",
     "StudentProfile",

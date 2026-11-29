@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1 import api_v1_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_ctx
+from app.services.realtime_hub import realtime_hub
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -26,8 +27,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         "Starting PathPilot AI backend",
         extra={"extra_data": {"environment": settings.app_env, "version": settings.app_version}},
     )
-    yield
-    logger.info("Shutting down PathPilot AI backend")
+    await realtime_hub.start_redis_listener()
+    try:
+        yield
+    finally:
+        await realtime_hub.stop_redis_listener()
+        logger.info("Shutting down PathPilot AI backend")
 
 
 def create_app() -> FastAPI:

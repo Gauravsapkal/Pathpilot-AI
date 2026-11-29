@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Phase 6 — Skill Gap Analysis and Learning Roadmap (Complete — Awaiting Approval for Phase 7)  
+> **Current Phase:** Phase 7 — Real-Time Job Discovery and External Job APIs (Complete — Awaiting Approval for Phase 8)  
 > **Last Updated:** 2026-11-29
 
 ---
@@ -73,8 +73,8 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 | **Phase 3** | Authentication, Authorization & Student Profiles | Phase 1, Phase 2 | **Complete (Approved)** |
 | **Phase 4** | Career Assessment Engine | Phase 3 | **Complete (Approved)** |
 | **Phase 5** | Python AI Career Recommendation Engine | Phase 3, Phase 4 | **Complete (Approved)** |
-| **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | **Complete (Awaiting Approval)** |
-| **Phase 7** | Real-Time Job Discovery & External Job APIs | Phase 3, Phase 5 | Not Started |
+| **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | **Complete (Approved)** |
+| **Phase 7** | Real-Time Job Discovery & External Job APIs | Phase 3, Phase 5 | **Complete (Awaiting Approval)** |
 | **Phase 8** | AI Career Assistant & Resume Analyser | Phase 3, Phase 5, Phase 6 | Not Started |
 | **Phase 9** | Project Recommendations & Employment Prep | Phase 5, Phase 6 | Not Started |
 | **Phase 10** | Administration & Platform Analytics | Phases 3–9 | Not Started |
@@ -84,7 +84,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Phase 6 Skill Gap Analysis, Personalized Learning Roadmaps, and Progress Tracking (`learning_resources`, `roadmaps`, `roadmap_milestones`, `roadmap_tasks`, `skill_progress_logs`) is complete and verified via Alembic migration `0005_phase6_skill_gaps_roadmaps`, Pytest (`20/20`), and Playwright Chromium E2E (`8/8`).
+- **Current State:** Phase 7 Real-Time Job Discovery, External Job Provider Adapters, Celery/Redis Background Sync, Saved Jobs, Application Tracker, Job Alerts, and Authenticated WebSocket Updates (`job_sources`, `jobs`, `job_sync_logs`, `saved_jobs`, `job_views`, `job_applications`, `job_alerts`) is complete and verified via Alembic migration `0006_phase7_jobs_discovery`, Pytest (`23/23`), and Playwright Chromium E2E (`9/9`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).
@@ -92,6 +92,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
   - Career Assessment Engine (`/api/v1/assessments/*` and `/assessment` UI): 10-question configurable bank, save-and-resume persistence, deterministic domain scoring (`v1.0`), and assessment history.
   - Career Catalogue & Deterministic Recommendation Engine (`/api/v1/careers/*`, `/api/v1/recommendations/*`, `/careers`, `/dashboard`): 12 seeded careers, 50/30/20 weighted match scoring, explainable breakdown, feedback persistence, and isolated experimental ML benchmark pipeline (`app/ml/experimental/`).
   - Skill Gap Analysis, Personalized Roadmaps & Progress Tracking (`/api/v1/skill-gaps`, `/api/v1/roadmaps/generate`, `/api/v1/roadmaps/me`, `/api/v1/roadmaps/{roadmap_id}`, `/api/v1/roadmaps/{roadmap_id}/tasks/{task_id}`, `/api/v1/progress/me`, `/skill-gaps`, `/roadmap`, `/dashboard`): 1–3 career skill gap comparison, PostgreSQL-persisted milestone roadmaps with verified resources, atomic task completion recalculation, ownership enforcement, and live dashboard metrics.
+  - Real-Time Job Discovery, Sync & Application Tracking (`/api/v1/jobs/*`, `/api/v1/applications/*`, `/api/v1/job-alerts/*`, `WS /api/v1/ws/updates`, `/jobs`): Server-side Himalayas/Greenhouse/Lever/Adzuna adapters with HTML XSS sanitization and cross-source deduplication, Celery worker + beat background sync, transparent skill-based job matching, saved jobs, self-reported application tracker, job alerts, and live Redis Pub/Sub WebSocket notifications.
 - **Documentation Index:**
   - [Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/architecture.md)
   - [Database Schema](file:///e:/GitHub%20Projects/PathpailotAi/docs/database-schema.md)

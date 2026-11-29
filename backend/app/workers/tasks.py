@@ -1,0 +1,39 @@
+from app.db.session import SessionLocal
+from app.services.job_sync_service import (
+    expire_stale_jobs,
+    sync_all_enabled_sources,
+    sync_job_source,
+)
+from app.workers.celery_app import celery_app
+
+
+@celery_app.task(name="app.workers.tasks.sync_enabled_job_sources")
+def sync_enabled_job_sources() -> dict[str, int]:
+    """Synchronize all enabled external job providers into PostgreSQL."""
+    with SessionLocal() as db:
+        logs = sync_all_enabled_sources(db)
+        return {
+            "sources_run": len(logs),
+            "inserted": sum(log.inserted_count for log in logs),
+            "updated": sum(log.updated_count for log in logs),
+        }
+
+
+@celery_app.task(name="app.workers.tasks.sync_single_job_source")
+def sync_single_job_source(provider_key: str, force: bool = False) -> dict[str, str | int]:
+    """Synchronize one specified job provider key."""
+    with SessionLocal() as db:
+        log = sync_job_source(db, provider_key, force=force)
+        return {
+            "provider": provider_key,
+            "status": log.status,
+            "inserted": log.inserted_count,
+            "updated": log.updated_count,
+        }
+
+
+@celery_app.task(name="app.workers.tasks.expire_stale_jobs_task")
+def expire_stale_jobs_task() -> dict[str, int]:
+    """Mark expired or stale job listings inactive."""
+    with SessionLocal() as db:
+        return {"expired_count": expire_stale_jobs(db)}

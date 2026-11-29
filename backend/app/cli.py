@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models.auth import User
+from app.services.job_sync_service import sync_all_enabled_sources, sync_job_source
 
 
 def create_admin(email: str, password: str, role: str) -> int:
@@ -38,6 +39,23 @@ def create_admin(email: str, password: str, role: str) -> int:
         return 0
 
 
+def sync_jobs_cmd(source: str, force: bool) -> int:
+    """Synchronize configured job sources into PostgreSQL."""
+    with SessionLocal() as db:
+        logs = (
+            sync_all_enabled_sources(db)
+            if source == "all"
+            else [sync_job_source(db, source, force=force)]
+        )
+        for log in logs:
+            print(
+                f"status={log.status} fetched={log.fetched_count} "
+                f"inserted={log.inserted_count} updated={log.updated_count} "
+                f"expired={log.expired_count}"
+            )
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="pathpilot-cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -47,9 +65,19 @@ def main() -> int:
     admin_cmd.add_argument("--password", required=True)
     admin_cmd.add_argument("--role", default="admin", choices=["admin", "super_admin"])
 
+    sync_cmd = sub.add_parser("sync-jobs", help="Synchronize external job sources")
+    sync_cmd.add_argument(
+        "--source",
+        default="all",
+        choices=["all", "himalayas", "greenhouse", "lever", "adzuna"],
+    )
+    sync_cmd.add_argument("--force", action="store_true")
+
     args = parser.parse_args()
     if args.command == "create-admin":
         return create_admin(args.email, args.password, args.role)
+    if args.command == "sync-jobs":
+        return sync_jobs_cmd(args.source, args.force)
     return 1
 
 

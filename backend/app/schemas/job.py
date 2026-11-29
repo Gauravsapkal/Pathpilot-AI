@@ -1,0 +1,174 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.health import MetaInfo
+
+ApplicationStatus = Literal[
+    "saved", "applied", "interviewing", "offer", "rejected", "withdrawn"
+]
+AlertFrequency = Literal["instant", "daily", "weekly"]
+
+
+class JobSourceStatus(BaseModel):
+    provider_key: str
+    display_name: str
+    is_enabled: bool
+    health_status: str
+    last_sync_at: datetime | None = None
+    attribution_text: str
+
+
+class JobMatchBreakdown(BaseModel):
+    match_score: int = Field(ge=0, le=100)
+    matched_skills: list[str]
+    missing_skills: list[str]
+    match_reasons: list[str]
+    methodology_note: str = (
+        "Calculated transparently from your saved profile skills, work-mode preferences, "
+        "and education level."
+    )
+
+
+class JobSummary(BaseModel):
+    id: uuid.UUID
+    source_provider: str
+    source_name: str
+    attribution_text: str
+    title: str
+    company: str
+    location: str
+    country: str | None = None
+    remote_type: str
+    employment_type: str
+    experience_level: str
+    required_skills: list[str]
+    salary_min: float | None = None
+    salary_max: float | None = None
+    salary_currency: str | None = None
+    posted_at: datetime | None = None
+    last_verified_at: datetime
+    apply_url: str
+    match_score: int = Field(ge=0, le=100)
+    matched_skills: list[str]
+    is_saved: bool = False
+    application_status: ApplicationStatus | None = None
+
+
+class JobDetail(JobSummary):
+    description_sanitized: str
+    expires_at: datetime | None = None
+    match_breakdown: JobMatchBreakdown
+
+
+class JobSearchPage(BaseModel):
+    items: list[JobSummary]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    sources: list[JobSourceStatus]
+
+
+class JobSearchResponse(BaseModel):
+    data: JobSearchPage
+    meta: MetaInfo
+
+
+class JobDetailResponse(BaseModel):
+    data: JobDetail
+    meta: MetaInfo
+
+
+class SavedJobListResponse(BaseModel):
+    data: list[JobSummary]
+    meta: MetaInfo
+
+
+class SaveToggleData(BaseModel):
+    job_id: uuid.UUID
+    is_saved: bool
+
+
+class SaveToggleResponse(BaseModel):
+    data: SaveToggleData
+    meta: MetaInfo
+
+
+class ApplicationCreateRequest(BaseModel):
+    job_id: uuid.UUID
+    status: ApplicationStatus = "applied"
+    applied_at: datetime | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class ApplicationUpdateRequest(BaseModel):
+    status: ApplicationStatus | None = None
+    applied_at: datetime | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class JobApplicationRead(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    job_title: str
+    company: str
+    location: str
+    remote_type: str
+    apply_url: str
+    source_name: str
+    attribution_text: str
+    status: ApplicationStatus
+    applied_at: datetime | None = None
+    notes: str | None = None
+    tracker_notice: str = (
+        "Self-reported application tracker. External applications are completed on the "
+        "employer or source site."
+    )
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobApplicationResponse(BaseModel):
+    data: JobApplicationRead
+    meta: MetaInfo
+
+
+class JobApplicationListResponse(BaseModel):
+    data: list[JobApplicationRead]
+    meta: MetaInfo
+
+
+class JobAlertCreateRequest(BaseModel):
+    keywords: str = Field(min_length=2, max_length=200)
+    location: str | None = Field(default=None, max_length=120)
+    remote_type: Literal["remote", "hybrid", "onsite"] | None = None
+    frequency: AlertFrequency = "daily"
+
+
+class JobAlertUpdateRequest(BaseModel):
+    is_active: bool | None = None
+    frequency: AlertFrequency | None = None
+
+
+class JobAlertRead(BaseModel):
+    id: uuid.UUID
+    keywords: str
+    location: str | None = None
+    remote_type: str | None = None
+    frequency: AlertFrequency
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class JobAlertResponse(BaseModel):
+    data: JobAlertRead
+    meta: MetaInfo
+
+
+class JobAlertListResponse(BaseModel):
+    data: list[JobAlertRead]
+    meta: MetaInfo

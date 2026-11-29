@@ -16,12 +16,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DEMO_NOTIFICATIONS } from "@/data/demoData";
 import { useAuth } from "@/lib/auth";
+import { useRealtime } from "@/lib/realtime";
 import { cn } from "@/lib/utils";
 
 export function NotificationMenu() {
+  const { user } = useAuth();
+  const { connected, notifications: liveNotifications, markAllRead: markLiveRead } = useRealtime();
   const [open, setOpen] = React.useState(false);
-  const [items, setItems] = React.useState(DEMO_NOTIFICATIONS);
+  const [demoItems, setDemoItems] = React.useState(DEMO_NOTIFICATIONS);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const isAuthenticated = Boolean(user?.is_verified);
+  const items = isAuthenticated ? liveNotifications : demoItems;
 
   React.useEffect(() => {
     if (!open) return;
@@ -69,11 +74,23 @@ export function NotificationMenu() {
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">Notifications</span>
-              <Badge variant="demo">Preview</Badge>
+              {isAuthenticated ? (
+                <Badge variant={connected ? "success" : "secondary"}>
+                  {connected ? "Live" : "Offline"}
+                </Badge>
+              ) : (
+                <Badge variant="demo">Preview</Badge>
+              )}
             </div>
             <button
               type="button"
-              onClick={() => setItems((prev) => prev.map((item) => ({ ...item, unread: false })))}
+              onClick={() => {
+                if (isAuthenticated) {
+                  markLiveRead();
+                } else {
+                  setDemoItems((prev) => prev.map((item) => ({ ...item, unread: false })));
+                }
+              }}
               className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
             >
               Mark all read
@@ -81,24 +98,32 @@ export function NotificationMenu() {
           </div>
 
           <div className="mt-1 space-y-1">
-            {items.map((item) => (
-              <Link
-                key={item.id}
-                to={item.href}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "block rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-muted/70",
-                  item.unread ? "bg-indigo-50/50" : ""
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-foreground">{item.title}</p>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{item.timeAgo}</span>
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>
-              </Link>
-            ))}
+            {items.length === 0 ? (
+              <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                No new live updates yet. Job syncs and application updates appear here automatically.
+              </p>
+            ) : (
+              items.map((item) => (
+                <Link
+                  key={item.id}
+                  to={item.href}
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "block rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-muted/70",
+                    item.unread ? "bg-indigo-50/50" : ""
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-medium text-foreground">{item.title}</p>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {item.timeAgo}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>
+                </Link>
+              ))
+            )}
           </div>
         </div>
       ) : null}
