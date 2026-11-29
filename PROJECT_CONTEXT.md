@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Phase 8 — AI Career Assistant and Resume Analyser (Complete — Awaiting Approval for Phase 9)  
+> **Current Phase:** Phase 9 — Project Recommendations and Employment Preparation (Complete — Awaiting Approval for Phase 10)  
 > **Last Updated:** 2026-11-29
 
 ---
@@ -75,8 +75,8 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 | **Phase 5** | Python AI Career Recommendation Engine | Phase 3, Phase 4 | **Complete (Approved)** |
 | **Phase 6** | Skill Gap Analysis & Learning Roadmap | Phase 5 | **Complete (Approved)** |
 | **Phase 7** | Real-Time Job Discovery & External Job APIs | Phase 3, Phase 5 | **Complete (Approved)** |
-| **Phase 8** | AI Career Assistant & Resume Analyser | Phase 3, Phase 5, Phase 6 | **Complete (Awaiting Approval)** |
-| **Phase 9** | Project Recommendations & Employment Prep | Phase 5, Phase 6 | Not Started |
+| **Phase 8** | AI Career Assistant & Resume Analyser | Phase 3, Phase 5, Phase 6 | **Complete (Approved)** |
+| **Phase 9** | Project Recommendations & Employment Prep | Phase 5, Phase 6 | **Complete (Awaiting Approval)** |
 | **Phase 10** | Administration & Platform Analytics | Phases 3–9 | Not Started |
 | **Phase 11** | Production Hardening, Testing & Deployment | Phase 10 | Not Started |
 
@@ -84,7 +84,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Phase 8 AI Career Assistant & Resume Analyser (`ai_conversations`, `ai_messages`, `resume_analyses`) is complete and verified via Alembic migration `0007_phase8_ai_resumes`, Pytest (`25/25`), and Playwright Chromium E2E (`10/10`).
+- **Current State:** Phase 9 Project Recommendations & Employment Preparation (`projects_catalog`, `student_projects`, `interview_questions`, `interview_sessions`, `interview_answers`) is complete and verified via Alembic migration `0008_phase9_projects_interview`, Pytest (`27/27`), and Playwright Chromium E2E (`11/11`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).
@@ -94,6 +94,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
   - Skill Gap Analysis, Personalized Roadmaps & Progress Tracking (`/api/v1/skill-gaps`, `/api/v1/roadmaps/generate`, `/api/v1/roadmaps/me`, `/api/v1/roadmaps/{roadmap_id}`, `/api/v1/roadmaps/{roadmap_id}/tasks/{task_id}`, `/api/v1/progress/me`, `/skill-gaps`, `/roadmap`, `/dashboard`): 1–3 career skill gap comparison, PostgreSQL-persisted milestone roadmaps with verified resources, atomic task completion recalculation, ownership enforcement, and live dashboard metrics.
   - Real-Time Job Discovery, Sync & Application Tracking (`/api/v1/jobs/*`, `/api/v1/applications/*`, `/api/v1/job-alerts/*`, `WS /api/v1/ws/updates`, `/jobs`): Server-side Himalayas/Greenhouse/Lever/Adzuna adapters with HTML XSS sanitization and cross-source deduplication, Celery worker + beat background sync, transparent skill-based job matching, saved jobs, self-reported application tracker, job alerts, and live Redis Pub/Sub WebSocket notifications.
   - AI Career Assistant & Resume Analyser (`/api/v1/ai/conversations*`, `/api/v1/resumes/*`, `/assistant`, `/resume`): Consent-gated LLM abstraction (`GeminiProvider`, `OpenAICompatibleProvider`, `RulesFallbackProvider`) with PII-stripped prompts, rate-limited endpoints (`20/hr` chat, `10/hr` PDF analysis), PyMuPDF + spaCy resume extraction, ephemeral default processing, and optional private S3 retention.
+  - Project Recommendations, Portfolio Tracker & Interview Prep (`/api/v1/projects/*`, `/api/v1/interview/*`, `/projects`, `/interview-prep`): 13 curated projects across all 12 careers matched to career goals and skill gaps, milestone/GitHub/evidence portfolio tracking integrated with `progress/me`, and 20 technical/HR/behavioral interview questions with rubric-checked practice sessions.
 - **Documentation Index:**
   - [Architecture](file:///e:/GitHub%20Projects/PathpailotAi/docs/architecture.md)
   - [Database Schema](file:///e:/GitHub%20Projects/PathpailotAi/docs/database-schema.md)

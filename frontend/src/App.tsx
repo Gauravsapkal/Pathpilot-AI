@@ -9,10 +9,12 @@ import { AssessmentPage } from "@/pages/AssessmentPage";
 import { AssistantPage } from "@/pages/AssistantPage";
 import { CareersPage } from "@/pages/CareersPage";
 import { HealthPage } from "@/pages/HealthPage";
+import { InterviewPrepPage } from "@/pages/InterviewPrepPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { ResumePage } from "@/pages/ResumePage";
@@ -113,6 +115,26 @@ export function App() {
                 <RequireAuth>
                   <RequireVerified>
                     <ResumePage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/projects"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <ProjectsPage />
+                  </RequireVerified>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/interview-prep"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <InterviewPrepPage />
                   </RequireVerified>
                 </RequireAuth>
               }

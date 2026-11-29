@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models.assessment import Assessment, AssessmentResult
 from app.models.auth import User
 from app.models.career import Career, CareerSkill
+from app.models.prep import StudentProject
 from app.models.profile import StudentProfile, StudentSkill
 from app.models.roadmap import (
     Roadmap,
@@ -545,6 +546,16 @@ def get_student_progress_summary(db: Session, user: User) -> ProgressSummaryOut:
     )
 
     profile_projects_count = len(profile.projects or []) if profile else 0
+    completed_portfolio_projects = len(
+        list(
+            db.scalars(
+                select(StudentProject.id).where(
+                    StudentProject.user_id == user.id,
+                    StudentProject.status == "completed",
+                )
+            ).all()
+        )
+    )
 
     return ProgressSummaryOut(
         profile_completion_pct=profile.completion_pct if profile else 0,
@@ -555,7 +566,9 @@ def get_student_progress_summary(db: Session, user: User) -> ProgressSummaryOut:
         average_roadmap_completion_pct=avg_roadmap_pct,
         completed_tasks_count=done_tasks,
         total_tasks_count=total_tasks,
-        completed_projects_count=profile_projects_count + completed_project_tasks,
+        completed_projects_count=(
+            profile_projects_count + completed_project_tasks + completed_portfolio_projects
+        ),
         skill_progress_history=[
             SkillProgressEntryOut(
                 skill_name=log.skill.name if log.skill else "Skill",
