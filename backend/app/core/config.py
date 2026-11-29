@@ -78,6 +78,25 @@ class Settings(BaseSettings):
         origins = [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
         return [origin for origin in origins if origin != "*"]
 
+    def validate_production_safety(self) -> None:
+        """Fail fast when production mode starts with weak or placeholder secrets."""
+        if self.app_env != "production":
+            return
+        for field_name, value in (
+            ("SECRET_KEY", self.secret_key),
+            ("JWT_SECRET_KEY", self.jwt_secret_key),
+        ):
+            lowered = value.lower()
+            if (
+                len(value) < 32
+                or "dev-" in lowered
+                or "replace-with" in lowered
+                or "change-in-production" in lowered
+            ):
+                raise RuntimeError(
+                    f"{field_name} must be a strong random secret (>= 32 chars) in production"
+                )
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -33,44 +33,46 @@
 ---
 
 ## Phase 10 — Administration and Platform Analytics
-**Status:** Complete (Awaiting User Approval to Begin Phase 11)  
+**Status:** Complete & Approved (2026-11-29) · Git Checkpoint: `a73c94e`
+
+---
+
+## Phase 11 — Production Hardening, Full Testing and Deployment
+**Status:** Complete & Verified  
 **Date:** 2026-11-29
 
 ### 1. Files Created / Modified
-- **Models & Alembic Migration:**
-  - [system.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/system.py) (`AuditLog`), exported in [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
-  - [0009_phase10_audit_logs.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0009_phase10_audit_logs.py)
-- **Schemas, Services, Routes & Tests:**
-  - [admin.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/admin.py)
-  - [admin_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/admin_service.py)
-  - [admin.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/admin.py), [users.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/users.py) (records audit trail on role updates), [__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
-  - [test_admin.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_admin.py)
-- **Frontend Admin Portal & E2E Tests:**
-  - [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx) (`/admin` — replaced all preview banners/demo arrays with live PostgreSQL analytics, student roster, catalog CRUD, job provider ops, and audit trail)
-  - [RoadmapPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RoadmapPage.tsx) (synchronous optimistic checkbox state guard)
-  - [phase10-admin.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase10-admin.spec.ts)
+- **Backend Security & Runtime Hardening:**
+  - [config.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py) (`validate_production_safety` startup guard rejecting weak/placeholder `SECRET_KEY` and `JWT_SECRET_KEY` in `production`)
+  - [main.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/main.py) (`Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/v1/auth/*`, `Strict-Transport-Security` in `production`, and sanitized unhandled `500` error envelope)
+  - [test_hardening.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_hardening.py)
+- **Frontend Production Packaging & Playwright Reliability:**
+  - [vite.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/vite.config.ts) (`manualChunks` splitting `react-vendor`, `query-forms`, `charts`, `icons`, keeping all bundles under 500 kB)
+  - [playwright.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/playwright.config.ts) (serial single-worker execution and 10s assertion timeout for deterministic full-suite runs)
+  - [Dockerfile.prod](file:///e:/GitHub%20Projects/PathpailotAi/frontend/Dockerfile.prod), [nginx.conf](file:///e:/GitHub%20Projects/PathpailotAi/frontend/nginx.conf), [vercel.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/vercel.json)
+- **Backup Scripts, CI & Documentation:**
+  - [pg_backup.sh](file:///e:/GitHub%20Projects/PathpailotAi/infra/backup/pg_backup.sh), [pg_restore_verify.sh](file:///e:/GitHub%20Projects/PathpailotAi/infra/backup/pg_restore_verify.sh)
+  - [ci.yml](file:///e:/GitHub%20Projects/PathpailotAi/.github/workflows/ci.yml)
+  - [README.md](file:///e:/GitHub%20Projects/PathpailotAi/README.md), [deployment.md](file:///e:/GitHub%20Projects/PathpailotAi/docs/deployment.md), [PROJECT_CONTEXT.md](file:///e:/GitHub%20Projects/PathpailotAi/PROJECT_CONTEXT.md), [progress.md](file:///e:/GitHub%20Projects/PathpailotAi/docs/progress.md)
 
 ### 2. Database Changes
-- Applied Alembic migration `0009_phase10_audit_logs` to PostgreSQL 16, adding append-only `audit_logs` (**40 tables total** in PostgreSQL).
+- No new schema changes in Phase 11 (schema remains at Alembic head `0009_phase10_audit_logs`, 40 tables in PostgreSQL 16).
+- Added automated `pg_dump` backup + `pg_restore` verification runbook scripts and verified live custom dump/TOC integrity (`247` TOC entries) against `pathpilot-postgres`.
 
 ### 3. API Endpoints Implemented
-- `GET /api/v1/admin/analytics/overview` (`admin` / `super_admin` — live platform counts & career demand)
-- `GET /api/v1/admin/students` (`admin` / `super_admin` — paginated minimized-PII student roster)
-- `PATCH /api/v1/admin/users/{user_id}/role` (`super_admin` only — audited role management)
-- `GET/POST/PATCH /api/v1/admin/careers`, `/skills`, `/resources`, `/projects`, `/questions` (`admin` / `super_admin` — audited content CRUD)
-- `GET/PATCH /api/v1/admin/job-sources`, `POST /api/v1/admin/job-sources/{provider_key}/sync`, `GET /api/v1/admin/job-sync-logs` (`admin` / `super_admin` — audited provider & sync management)
-- `GET /api/v1/admin/audit-logs` (`admin` / `super_admin` — read-only filterable audit stream; no update/delete endpoints)
+- Preserved all Phases 1–10 API endpoints; hardened global response headers (`Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/v1/auth/*`, `Strict-Transport-Security` in `production`) and unhandled `500` JSON sanitization.
 
 ### 4. Environment Variables
-- No new environment variables introduced in Phase 10.
+- Existing `.env.example` keys remain authoritative; `APP_ENV=production` now enforces `>= 32`-character non-placeholder `SECRET_KEY` and `JWT_SECRET_KEY` at startup.
 
 ### 5. Tests Executed & Results
 - `ruff check .` (backend): **Passed** (`0` errors).
 - `mypy app` (backend): **Passed** (`91` source files, `0` errors).
-- `pytest -v` (backend): **Passed (`28/28`)** (Phases 1–9 + `test_admin.py` verifying student `403`, `super_admin` role promotion, regular `admin` escalation denial, live analytics, CRUD across all 5 content types, job source config updates, and immutable `405` audit log enforcement).
-- `alembic upgrade head` in Docker PostgreSQL: **Passed** (`0009_phase10_audit_logs`, `40` tables confirmed).
-- `npm run lint`, `npm run typecheck`, `npm run build` (frontend): **Passed** (`0` errors, `0` warnings).
-- `npm run test:e2e` (Playwright Chromium against live Docker Compose): **Passed (`12/12`, `44.6s`)** — including [phase10-admin.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase10-admin.spec.ts).
+- `pytest -v` (backend): **Passed (`31/31`)** in `19.25s` (Phases 1–10 + `test_hardening.py`).
+- `npm run lint`, `npm run typecheck`, `npm run build` (frontend): **Passed** (`0` errors, `0` chunk warnings; largest JS chunk `charts` at `395.14 kB`).
+- `docker compose up -d --build backend frontend`: **Passed** (`pathpilot-backend` Healthy, `pathpilot-frontend` Started).
+- Live PostgreSQL backup check (`pg_dump --format=custom` + `pg_restore --list`): **Passed** (`247` TOC entries verified on PostgreSQL `16.16`).
+- `npm run test:e2e` (Playwright Chromium full suite): **Passed (`12/12`, `1.3m`)**.
 
 ### 6. Unresolved Issues
 - None.
@@ -90,7 +92,10 @@ npm run lint
 npm run typecheck
 npm run build
 npm run test:e2e
+
+# Live backup verification against running compose database
+docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --format=custom -f /tmp/verify.dump && pg_restore --list /tmp/verify.dump | head -n 12 && rm -f /tmp/verify.dump"
 ```
 
 ### 8. Next Action
-- **Awaiting explicit user approval of Phase 10 before starting Phase 11 — Production Hardening, Full Testing and Deployment.**
+- **All 11 Phases (Phases 0–11) of PathPilot AI are complete, verified, and ready for production deployment.**

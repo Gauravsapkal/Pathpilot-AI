@@ -36,14 +36,19 @@ flowchart LR
 
 ## 3. Container & Migration Strategy
 
-- **Multi-stage Dockerfiles:**
-  - `backend/Dockerfile`: Python 3.12-slim base, non-root runtime user, pinned dependencies, runs `uvicorn` (or `celery` entrypoint override).
-  - `frontend/Dockerfile`: Node 22 build stage -> static assets served via Vite preview or Nginx in local full-stack compose.
+- **Multi-stage Dockerfiles & Hosting Targets:**
+  - [backend/Dockerfile](file:///e:/GitHub%20Projects/PathpailotAi/backend/Dockerfile): Python 3.12-slim base, non-root `appuser`, pinned dependencies, runs `uvicorn` (or `celery` entrypoint override for worker/beat).
+  - [frontend/Dockerfile](file:///e:/GitHub%20Projects/PathpailotAi/frontend/Dockerfile): Node 22-alpine local development container (`npm run dev`).
+  - [frontend/Dockerfile.prod](file:///e:/GitHub%20Projects/PathpailotAi/frontend/Dockerfile.prod): Multi-stage Node 22 build stage (`npm ci && npm run build`) -> `nginx:1.27-alpine` serving static Vite chunks with SPA fallback, static asset caching, and security headers via [frontend/nginx.conf](file:///e:/GitHub%20Projects/PathpailotAi/frontend/nginx.conf).
+  - [frontend/vercel.json](file:///e:/GitHub%20Projects/PathpailotAi/frontend/vercel.json): Vercel SPA rewrite rules, security headers, and immutable asset cache configuration.
 - **Database Migrations:**
   - Alembic migrations run as a pre-deploy release command (`alembic upgrade head`) before new API containers receive traffic.
   - Migrations must be backward-compatible across rolling deploys (expand-then-contract pattern).
-- **Backup & Recovery:**
-  - Managed PostgreSQL daily snapshots + Point-in-Time Recovery (PITR) where supported, plus documented `pg_dump` / `pg_restore` verification runbooks (finalized in Phase 11).
-- **Health Checks & Observability:**
+- **Backup & Recovery Runbook:**
+  - Managed PostgreSQL daily snapshots + Point-in-Time Recovery (PITR) where supported, supplemented by [infra/backup/pg_backup.sh](file:///e:/GitHub%20Projects/PathpailotAi/infra/backup/pg_backup.sh) (compressed custom-format `pg_dump` with retention pruning) and [infra/backup/pg_restore_verify.sh](file:///e:/GitHub%20Projects/PathpailotAi/infra/backup/pg_restore_verify.sh) (verifies dump archive readability via `pg_restore --list` and optional isolated restore dry-run).
+- **Runtime Hardening, CI & Observability:**
+  - [validate_production_safety](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/config.py) fails startup fast when `APP_ENV=production` is configured with default or `< 32`-char `SECRET_KEY` / `JWT_SECRET_KEY`.
+  - Middleware emits `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on `/api/v1/auth/*`, and `Strict-Transport-Security` in `production`, alongside a sanitized unhandled `500` JSON envelope.
   - `GET /api/v1/health` (liveness) and `GET /api/v1/health/ready` (verifies PostgreSQL + Redis connectivity).
-  - Structured JSON logs with correlation IDs and strict PII/secret redaction.
+  - Structured JSON logs (`SafeJsonFormatter`) with correlation IDs and strict PII/secret redaction.
+  - GitHub Actions CI ([.github/workflows/ci.yml](file:///e:/GitHub%20Projects/PathpailotAi/.github/workflows/ci.yml)) runs Ruff, Mypy, Pytest (against PostgreSQL 16 & Redis 7), ESLint, TypeScript check, Vite production bundle, and Playwright E2E tests.

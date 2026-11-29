@@ -23,6 +23,7 @@ logger = logging.getLogger("pathpilot.api")
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Startup and shutdown lifecycle hooks."""
+    get_settings().validate_production_safety()
     logger.info(
         "Starting PathPilot AI backend",
         extra={"extra_data": {"environment": settings.app_env, "version": settings.app_version}},
@@ -68,6 +69,12 @@ def create_app() -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if request.url.path.startswith(f"{settings.api_v1_prefix}/auth"):
+            response.headers["Cache-Control"] = "no-store"
+        if settings.app_env == "production":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         logger.info(
             "HTTP request completed",
             extra={
@@ -114,6 +121,22 @@ def create_app() -> FastAPI:
                 "error": {
                     "code": f"HTTP_{exc.status_code}",
                     "message": str(exc.detail),
+                    "details": [],
+                    "request_id": request_id,
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", "-")
+        logger.exception("Unhandled backend exception", exc_info=exc)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "An unexpected internal error occurred",
                     "details": [],
                     "request_id": request_id,
                 }
