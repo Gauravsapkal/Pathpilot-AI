@@ -1,3 +1,7 @@
+from celery.signals import worker_ready
+from redis import Redis
+
+from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.services.job_sync_service import (
     expire_stale_jobs,
@@ -37,3 +41,21 @@ def expire_stale_jobs_task() -> dict[str, int]:
     """Mark expired or stale job listings inactive."""
     with SessionLocal() as db:
         return {"expired_count": expire_stale_jobs(db)}
+
+
+@worker_ready.connect
+def _trigger_initial_job_sync(**_kwargs: object) -> None:
+    """Enqueue an initial real-job sync once per 6-hour window when a worker boots."""
+    settings = get_settings()
+    if settings.app_env == "test":
+        return
+    client: Redis | None = None
+    try:
+        client = Redis.from_url(settings.redis_url, socket_connect_timeout=1.5, socket_timeout=1.5)
+        if client.set("pathpilot:initial_job_sync", "1", nx=True, ex=21600):
+            sync_enabled_job_sources.delay()
+    except Exception:
+        pass
+    finally:
+        if client is not None:
+            client.close()
