@@ -898,6 +898,10 @@ def moderate_admin_tpo_opportunity(
     )
     db.commit()
     db.refresh(job)
+    if payload.opportunity_status == "published":
+        from app.services.notification_service import dispatch_tpo_opportunity_notifications
+
+        dispatch_tpo_opportunity_notifications(db, job)
     return _to_admin_tpo_opp(job)
 
 

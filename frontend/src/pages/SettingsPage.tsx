@@ -4,6 +4,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
+import { NotificationPreferencesCard } from "@/components/shared/NotificationPreferencesCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,6 +50,7 @@ export function SettingsPage() {
         onValueChange={setTab}
         items={[
           { id: "privacy", label: "Privacy & AI Consent" },
+          { id: "notifications", label: "Notifications" },
           { id: "security", label: "Account & Sessions" },
         ]}
       />
@@ -123,6 +125,8 @@ export function SettingsPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      {tab === "notifications" ? <NotificationPreferencesCard /> : null}
 
       {tab === "security" ? (
         <Card>

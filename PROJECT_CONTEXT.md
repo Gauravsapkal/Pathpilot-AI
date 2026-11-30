@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Upgrade Phase C — TPO Dashboard & Opportunity Management (Complete — Awaiting Approval for Phase D)  
+> **Current Phase:** Upgrade Phase D — Student-Side TPO Opportunity Integration & Eligibility Notifications (Complete — Awaiting Approval for Phase E)  
 > **Last Updated:** 2026-11-30
 
 ---
@@ -85,7 +85,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Upgrade Phase C (Real PostgreSQL TPO Dashboard KPIs/Charts/Activity, Full Opportunity CRUD & Draft->Publish->Close->Expire Workflow, Auto-Expiry Worker + Read Guard, Admin Institutional Opportunity Moderation & Audited Deletes) is complete and verified via Pytest (`37/37`), Ruff, Mypy (`96` files), Alembic SQL DDL check (`0011_phase_c_tpo_opportunities`), ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium route/modal checks (`PLAYWRIGHT_PHASE_C_UI_OK`).
+- **Current State:** Upgrade Phase D (Student Discovery Integration for "Posted by TPO" Opportunities, Branch/Degree/Batch Eligibility Matching, External Apply Click Separation from Confirmed Applications, Persistent In-App & Email Eligibility Notifications with Preferences & Deduplication) is complete and verified via Pytest (`38/38`), Ruff, Mypy (`101` files), Alembic SQL DDL (`0012_phase_d_notifications`), ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium route checks (`PLAYWRIGHT_PHASE_D_UI_OK`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).

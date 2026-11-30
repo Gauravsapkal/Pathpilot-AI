@@ -11,6 +11,8 @@ from app.schemas.health import MetaInfo
 from app.schemas.job import (
     ApplicationCreateRequest,
     ApplicationUpdateRequest,
+    ExternalApplyClickData,
+    ExternalApplyClickResponse,
     JobAlertCreateRequest,
     JobAlertListResponse,
     JobAlertResponse,
@@ -44,13 +46,24 @@ def list_jobs(
     ),
     skills: str | None = Query(default=None, max_length=250),
     salary_min: float | None = Query(default=None, ge=0),
-    sort: Literal["recent", "match", "salary"] = Query(default="recent"),
+    source_scope: Literal["all", "tpo", "external"] = Query(default="all"),
+    opportunity_type: Literal[
+        "full_time",
+        "internship",
+        "part_time",
+        "apprenticeship",
+        "graduate_trainee",
+        "placement_drive",
+    ]
+    | None = Query(default=None),
+    eligible_only: bool = Query(default=False),
+    sort: Literal["recent", "newest", "match", "salary", "deadline"] = Query(default="recent"),
     page: int = Query(default=1, ge=1, le=200),
     page_size: int = Query(default=12, ge=1, le=50),
     current_user: User = Depends(require_verified_user),
     db: Session = Depends(get_db),
 ) -> JobSearchResponse:
-    """Search and filter PostgreSQL-cached real job listings."""
+    """Search and filter PostgreSQL-cached real jobs and TPO campus opportunities."""
     skill_list = [s.strip() for s in skills.split(",") if s.strip()] if skills else None
     result = job_service.search_jobs(
         db,
@@ -62,6 +75,9 @@ def list_jobs(
         experience_level=experience_level,
         skills=skill_list,
         salary_min=salary_min,
+        source_scope=source_scope,
+        opportunity_type=opportunity_type,
+        eligible_only=eligible_only,
         sort=sort,
         page=page,
         page_size=page_size,
@@ -124,6 +140,24 @@ def unsave_job(
         data=SaveToggleData(job_id=job_id, is_saved=is_saved),
         meta=MetaInfo(request_id=_req_id(request)),
     )
+
+
+@router.post(
+    "/jobs/{job_id}/external-click",
+    response_model=ExternalApplyClickResponse,
+    status_code=status.HTTP_200_OK,
+)
+def record_external_click(
+    job_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> ExternalApplyClickResponse:
+    """Track external apply link clicks separately without faking a submitted application."""
+    click_data: ExternalApplyClickData = job_service.record_external_apply_click(
+        db, current_user, job_id
+    )
+    return ExternalApplyClickResponse(data=click_data, meta=MetaInfo(request_id=_req_id(request)))
 
 
 @router.post("/applications", response_model=JobApplicationResponse, status_code=status.HTTP_200_OK)

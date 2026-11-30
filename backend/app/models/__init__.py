@@ -21,6 +21,7 @@ from app.models.career import (
     RecommendationRun,
 )
 from app.models.job import (
+    ExternalApplyClick,
     Job,
     JobAlert,
     JobApplication,
@@ -29,6 +30,7 @@ from app.models.job import (
     JobView,
     SavedJob,
 )
+from app.models.notification import NotificationPreference, StudentNotification
 from app.models.prep import (
     InterviewAnswer,
     InterviewQuestion,
@@ -60,6 +62,7 @@ __all__ = [
     "Career",
     "CareerSkill",
     "EmailVerificationToken",
+    "ExternalApplyClick",
     "InterviewAnswer",
     "InterviewQuestion",
     "InterviewSession",
@@ -70,6 +73,7 @@ __all__ = [
     "JobSyncLog",
     "JobView",
     "LearningResource",
+    "NotificationPreference",
     "PasswordResetToken",
     "PlatformMetadata",
     "ProjectCatalog",
@@ -84,6 +88,7 @@ __all__ = [
     "SavedJob",
     "Skill",
     "SkillProgressLog",
+    "StudentNotification",
     "StudentProfile",
     "StudentProject",
     "StudentSkill",

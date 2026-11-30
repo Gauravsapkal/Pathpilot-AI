@@ -4,6 +4,8 @@ import {
   Bookmark,
   BookmarkCheck,
   Briefcase,
+  Building2,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   ExternalLink,
@@ -16,11 +18,13 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { DemoBanner } from "@/components/shared/DemoBanner";
+import { NotificationPreferencesCard } from "@/components/shared/NotificationPreferencesCard";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Modal } from "@/components/ui/modal";
@@ -64,17 +68,31 @@ interface JobSummary {
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string | null;
+  compensation_label?: string | null;
   posted_at: string | null;
+  deadline_at?: string | null;
   last_verified_at: string;
   apply_url: string;
+  is_tpo_posted?: boolean;
+  posted_by_institution?: string | null;
+  opportunity_type?: string | null;
+  eligibility_criteria?: Record<string, unknown>;
+  is_eligible?: boolean | null;
+  eligibility_reasons?: string[];
   match_score: number;
   matched_skills: string[];
   is_saved: boolean;
   application_status: ApplicationStatus | null;
+  external_clicked_at?: string | null;
 }
 
 interface JobDetail extends JobSummary {
   description_sanitized: string;
+  responsibilities?: string | null;
+  preferred_skills?: string[];
+  company_logo_url?: string | null;
+  contact_info?: string | null;
+  additional_instructions?: string | null;
   expires_at: string | null;
   match_breakdown: {
     match_score: number;
@@ -323,13 +341,19 @@ function LiveJobsWorkspace() {
   const { connected } = useRealtime();
 
   const initialTab = searchParams.get("tab") ?? "discover";
+  const initialScope = searchParams.get("scope") === "tpo" ? "tpo" : "all";
   const [activeTab, setActiveTab] = React.useState(initialTab);
   const [query, setQuery] = React.useState("");
   const [locationFilter, setLocationFilter] = React.useState("");
   const [remoteType, setRemoteType] = React.useState("");
   const [employmentType, setEmploymentType] = React.useState("");
   const [experienceLevel, setExperienceLevel] = React.useState("");
-  const [sortBy, setSortBy] = React.useState<"match" | "recent" | "salary">("match");
+  const [sourceScope, setSourceScope] = React.useState<"all" | "tpo" | "external">(initialScope);
+  const [opportunityType, setOpportunityType] = React.useState("");
+  const [skillsFilter, setSkillsFilter] = React.useState("");
+  const [salaryMinFilter, setSalaryMinFilter] = React.useState("");
+  const [eligibleOnly, setEligibleOnly] = React.useState(false);
+  const [sortBy, setSortBy] = React.useState<"match" | "recent" | "deadline" | "salary">("match");
   const [page, setPage] = React.useState(1);
 
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
@@ -363,6 +387,11 @@ function LiveJobsWorkspace() {
       remoteType,
       employmentType,
       experienceLevel,
+      sourceScope,
+      opportunityType,
+      skillsFilter,
+      salaryMinFilter,
+      eligibleOnly,
       sortBy,
       page,
     ],
@@ -373,6 +402,13 @@ function LiveJobsWorkspace() {
       if (remoteType) params.set("remote_type", remoteType);
       if (employmentType) params.set("employment_type", employmentType);
       if (experienceLevel) params.set("experience_level", experienceLevel);
+      if (sourceScope !== "all") params.set("source_scope", sourceScope);
+      if (opportunityType) params.set("opportunity_type", opportunityType);
+      if (skillsFilter.trim()) params.set("skills", skillsFilter.trim());
+      if (salaryMinFilter.trim() && Number(salaryMinFilter) > 0) {
+        params.set("salary_min", salaryMinFilter.trim());
+      }
+      if (eligibleOnly) params.set("eligible_only", "true");
       params.set("sort", sortBy);
       params.set("page", String(page));
       params.set("page_size", "12");
@@ -417,6 +453,21 @@ function LiveJobsWorkspace() {
       void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
       if (selectedJobId) {
         void queryClient.invalidateQueries({ queryKey: ["job-detail", selectedJobId] });
+      }
+    },
+  });
+
+  const externalClickMutation = useMutation({
+    mutationFn: (jobId: string) =>
+      apiRequest<{ job_id: string; clicked_at: string; external_apply_clicks: number }>(
+        `/jobs/${jobId}/external-click`,
+        { method: "POST" }
+      ),
+    onSuccess: (_data, jobId) => {
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
+      if (selectedJobId === jobId) {
+        void queryClient.invalidateQueries({ queryKey: ["job-detail", jobId] });
       }
     },
   });
@@ -504,25 +555,55 @@ function LiveJobsWorkspace() {
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="purple">{job.source_name}</Badge>
+            {job.is_tpo_posted ? (
+              <Badge variant="purple" className="gap-1">
+                <Building2 className="h-3 w-3" aria-hidden="true" />
+                Posted by TPO
+              </Badge>
+            ) : (
+              <Badge variant="purple">{job.source_name}</Badge>
+            )}
             <Badge variant="default">{job.remote_type.toUpperCase()}</Badge>
             <Badge variant="secondary" className="capitalize">
-              {job.employment_type.replace("_", " ")} · {job.experience_level}
+              {(job.opportunity_type || job.employment_type).replace(/_/g, " ")} ·{" "}
+              {job.experience_level}
             </Badge>
+            {job.is_eligible === true ? (
+              <Badge variant="success">Eligible</Badge>
+            ) : job.is_eligible === false ? (
+              <Badge variant="warning">Check Eligibility</Badge>
+            ) : null}
             {job.application_status ? (
               <Badge variant="success" className="capitalize">
                 Status: {job.application_status}
               </Badge>
+            ) : job.external_clicked_at ? (
+              <Badge variant="outline">External Link Visited</Badge>
             ) : null}
           </div>
           <CardTitle className="text-lg">{job.title}</CardTitle>
           <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">{job.company}</span>
+            {job.is_tpo_posted && job.posted_by_institution ? (
+              <span className="inline-flex items-center gap-1 text-indigo-700 font-medium">
+                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {job.posted_by_institution}
+              </span>
+            ) : null}
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               {job.location}
             </span>
-            <span>{formatCompensation(job.salary_min, job.salary_max, job.salary_currency)}</span>
+            <span>
+              {job.compensation_label ||
+                formatCompensation(job.salary_min, job.salary_max, job.salary_currency)}
+            </span>
+            {job.deadline_at ? (
+              <span className="inline-flex items-center gap-1 text-amber-700">
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                Deadline {new Date(job.deadline_at).toLocaleDateString()}
+              </span>
+            ) : null}
           </CardDescription>
         </div>
 
@@ -556,6 +637,7 @@ function LiveJobsWorkspace() {
             href={job.apply_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => externalClickMutation.mutate(job.id)}
             className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
           >
             Apply Now
@@ -713,13 +795,101 @@ function LiveJobsWorkspace() {
                 <Select
                   aria-label="Sort jobs"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "match" | "recent" | "salary")}
+                  onChange={(e) =>
+                    setSortBy(e.target.value as "match" | "recent" | "deadline" | "salary")
+                  }
                 >
                   <option value="match">Best Match</option>
-                  <option value="recent">Most Recent</option>
+                  <option value="recent">Newest First</option>
+                  <option value="deadline">Deadline Soonest</option>
                   <option value="salary">Salary</option>
                 </Select>
               </div>
+
+              <div>
+                <Label htmlFor="job-source-scope" className="sr-only">
+                  Source Scope
+                </Label>
+                <Select
+                  id="job-source-scope"
+                  aria-label="Filter by opportunity source"
+                  value={sourceScope}
+                  onChange={(e) => {
+                    setSourceScope(e.target.value as "all" | "tpo" | "external");
+                    setPage(1);
+                  }}
+                >
+                  <option value="all">All Sources (TPO + External)</option>
+                  <option value="tpo">Posted by TPO Only</option>
+                  <option value="external">External Job Feeds Only</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="job-opp-type" className="sr-only">
+                  Campus Opportunity Type
+                </Label>
+                <Select
+                  id="job-opp-type"
+                  aria-label="Filter by campus opportunity type"
+                  value={opportunityType}
+                  onChange={(e) => {
+                    setOpportunityType(e.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All Opportunity Categories</option>
+                  <option value="full_time">Full-time Job</option>
+                  <option value="internship">Internship</option>
+                  <option value="part_time">Part-time Job</option>
+                  <option value="apprenticeship">Apprenticeship</option>
+                  <option value="graduate_trainee">Graduate Trainee</option>
+                  <option value="placement_drive">Placement Drive</option>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="job-skills-filter" className="sr-only">
+                  Filter by skills
+                </Label>
+                <Input
+                  id="job-skills-filter"
+                  placeholder="Skills (e.g., Python, React)"
+                  value={skillsFilter}
+                  onChange={(e) => {
+                    setSkillsFilter(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="job-salary-min" className="sr-only">
+                  Minimum salary or stipend
+                </Label>
+                <Input
+                  id="job-salary-min"
+                  type="number"
+                  min="0"
+                  placeholder="Min Salary / Stipend"
+                  value={salaryMinFilter}
+                  onChange={(e) => {
+                    setSalaryMinFilter(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-medium text-foreground lg:col-span-2">
+                <Checkbox
+                  checked={eligibleOnly}
+                  onChange={(e) => {
+                    setEligibleOnly(e.target.checked);
+                    setPage(1);
+                  }}
+                />
+                <span>Eligible for my profile only</span>
+              </label>
             </CardContent>
           </Card>
 
@@ -746,6 +916,11 @@ function LiveJobsWorkspace() {
                 setRemoteType("");
                 setEmploymentType("");
                 setExperienceLevel("");
+                setSourceScope("all");
+                setOpportunityType("");
+                setSkillsFilter("");
+                setSalaryMinFilter("");
+                setEligibleOnly(false);
                 setPage(1);
               }}
             />
@@ -871,6 +1046,8 @@ function LiveJobsWorkspace() {
 
       {activeTab === "alerts" ? (
         <div className="space-y-4">
+          <NotificationPreferencesCard />
+
           <Card>
             <CardHeader>
               <CardTitle>Create Job Search Alert</CardTitle>
@@ -1044,12 +1221,53 @@ function LiveJobsWorkspace() {
               </p>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <h4 className="text-sm font-semibold text-foreground">Role Description</h4>
               <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
                 {detailQuery.data.data.description_sanitized ||
                   "View full role details on the employer's original posting."}
               </p>
+              {detailQuery.data.data.responsibilities ? (
+                <div className="pt-2">
+                  <h5 className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                    Key Responsibilities
+                  </h5>
+                  <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">
+                    {detailQuery.data.data.responsibilities}
+                  </p>
+                </div>
+              ) : null}
+              {detailQuery.data.data.is_tpo_posted ? (
+                <div className="mt-2 rounded-xl border border-border bg-muted/30 p-3 text-xs space-y-1.5">
+                  <p className="font-semibold text-foreground">
+                    Posted by TPO ({detailQuery.data.data.posted_by_institution || "Campus Cell"})
+                  </p>
+                  {detailQuery.data.data.deadline_at ? (
+                    <p className="text-amber-800">
+                      Application Deadline:{" "}
+                      {new Date(detailQuery.data.data.deadline_at).toLocaleString()}
+                    </p>
+                  ) : null}
+                  {detailQuery.data.data.eligibility_reasons &&
+                  detailQuery.data.data.eligibility_reasons.length > 0 ? (
+                    <ul className="list-disc pl-4 text-muted-foreground">
+                      {detailQuery.data.data.eligibility_reasons.map((er) => (
+                        <li key={er}>{er}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {detailQuery.data.data.contact_info ? (
+                    <p className="text-muted-foreground">
+                      <strong>Contact:</strong> {detailQuery.data.data.contact_info}
+                    </p>
+                  ) : null}
+                  {detailQuery.data.data.additional_instructions ? (
+                    <p className="text-muted-foreground">
+                      <strong>Instructions:</strong> {detailQuery.data.data.additional_instructions}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-xl border border-border p-3.5 space-y-3">
@@ -1098,6 +1316,7 @@ function LiveJobsWorkspace() {
                   href={detailQuery.data.data.apply_url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => externalClickMutation.mutate(detailQuery.data!.data.id)}
                 >
                   <Button type="button" variant="outline">
                     Open Original Posting

@@ -7,12 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.auth import User
-from app.models.job import Job, JobAlert, JobApplication, JobView, SavedJob
+from app.models.job import ExternalApplyClick, Job, JobAlert, JobApplication, JobView, SavedJob
 from app.models.profile import StudentProfile, StudentSkill
 from app.schemas.job import (
     ApplicationCreateRequest,
     ApplicationStatus,
     ApplicationUpdateRequest,
+    ExternalApplyClickData,
     JobAlertCreateRequest,
     JobAlertRead,
     JobAlertUpdateRequest,
@@ -23,6 +24,7 @@ from app.schemas.job import (
     JobSourceStatus,
     JobSummary,
 )
+from app.services.eligibility_service import evaluate_student_eligibility
 from app.services.job_sync_service import ensure_default_job_sources
 from app.services.realtime_hub import publish_realtime_event
 from app.services.tpo_opportunity_service import expire_overdue_tpo_opportunities
@@ -138,12 +140,23 @@ def _to_job_summary(
     breakdown: JobMatchBreakdown,
     is_saved: bool,
     app_status: ApplicationStatus | None,
+    *,
+    is_eligible: bool | None = None,
+    eligibility_reasons: list[str] | None = None,
+    external_clicked_at: datetime | None = None,
 ) -> JobSummary:
+    is_tpo = job.tpo_profile_id is not None
+    institution = job.tpo_profile.institution_name if (is_tpo and job.tpo_profile) else None
+    attribution = (
+        f"Posted by TPO · {institution}"
+        if is_tpo and institution
+        else ("Posted by TPO" if is_tpo else job.source.attribution_text)
+    )
     return JobSummary(
         id=job.id,
         source_provider=job.source.provider_key,
-        source_name=job.source.display_name,
-        attribution_text=job.source.attribution_text,
+        source_name="Posted by TPO" if is_tpo else job.source.display_name,
+        attribution_text=attribution,
         title=job.title,
         company=job.company,
         location=job.location,
@@ -155,19 +168,28 @@ def _to_job_summary(
         salary_min=job.salary_min,
         salary_max=job.salary_max,
         salary_currency=job.salary_currency,
-        posted_at=job.posted_at,
+        compensation_label=job.compensation_label,
+        posted_at=job.published_at or job.posted_at,
+        deadline_at=job.expires_at,
         last_verified_at=job.last_verified_at,
         apply_url=job.apply_url,
+        is_tpo_posted=is_tpo,
+        posted_by_institution=institution,
+        opportunity_type=job.opportunity_type if is_tpo else None,
+        eligibility_criteria=dict(job.eligibility_criteria or {}),
+        is_eligible=is_eligible,
+        eligibility_reasons=eligibility_reasons or [],
         match_score=breakdown.match_score,
         matched_skills=breakdown.matched_skills,
         is_saved=is_saved,
         application_status=app_status,
+        external_clicked_at=external_clicked_at,
     )
 
 
 def _student_saved_and_apps(
     db: Session, user: User
-) -> tuple[set[uuid.UUID], dict[uuid.UUID, ApplicationStatus]]:
+) -> tuple[set[uuid.UUID], dict[uuid.UUID, ApplicationStatus], dict[uuid.UUID, datetime]]:
     saved_ids = set(db.scalars(select(SavedJob.job_id).where(SavedJob.user_id == user.id)).all())
     app_rows = list(
         db.scalars(select(JobApplication).where(JobApplication.user_id == user.id)).all()
@@ -176,7 +198,15 @@ def _student_saved_and_apps(
         row.job_id: row.status  # type: ignore[misc]
         for row in app_rows
     }
-    return saved_ids, app_map
+    click_rows = list(
+        db.scalars(
+            select(ExternalApplyClick)
+            .where(ExternalApplyClick.user_id == user.id)
+            .order_by(ExternalApplyClick.clicked_at.asc())
+        ).all()
+    )
+    click_map: dict[uuid.UUID, datetime] = {row.job_id: row.clicked_at for row in click_rows}
+    return saved_ids, app_map, click_map
 
 
 def search_jobs(
@@ -190,30 +220,42 @@ def search_jobs(
     experience_level: str | None = None,
     skills: list[str] | None = None,
     salary_min: float | None = None,
+    source_scope: str = "all",
+    opportunity_type: str | None = None,
+    eligible_only: bool = False,
     sort: str = "recent",
     page: int = 1,
     page_size: int = 12,
 ) -> JobSearchPage:
-    """Query PostgreSQL cached jobs only (zero request-time scraping)."""
+    """Query PostgreSQL cached jobs and published TPO opportunities cleanly."""
     expire_overdue_tpo_opportunities(db)
     sources = ensure_default_job_sources(db)
     jobs = list(
         db.scalars(
             select(Job)
-            .options(joinedload(Job.source))
+            .options(joinedload(Job.source), joinedload(Job.tpo_profile))
             .where(Job.is_active.is_(True), Job.opportunity_status == "published")
         ).all()
     )
 
+    student_profile = db.scalar(
+        select(StudentProfile).where(StudentProfile.user_id == user.id)
+    )
     student_skills, student_loc, edu_level, pref_mode = _get_student_context(db, user)
-    saved_ids, app_map = _student_saved_and_apps(db, user)
+    saved_ids, app_map, click_map = _student_saved_and_apps(db, user)
 
     q_lower = q.strip().lower() if q and q.strip() else None
     loc_lower = location.strip().lower() if location and location.strip() else None
     skill_filters = [s.strip().lower() for s in (skills or []) if s.strip()]
 
-    scored: list[tuple[Job, JobMatchBreakdown]] = []
+    scored: list[tuple[Job, JobMatchBreakdown, bool | None, list[str]]] = []
     for job in jobs:
+        if source_scope == "tpo" and job.tpo_profile_id is None:
+            continue
+        if source_scope == "external" and job.tpo_profile_id is not None:
+            continue
+        if opportunity_type and job.opportunity_type != opportunity_type:
+            continue
         if remote_type and job.remote_type != remote_type:
             continue
         if employment_type and job.employment_type != employment_type:
@@ -227,22 +269,34 @@ def search_jobs(
             if ceiling is None or ceiling < salary_min:
                 continue
         if q_lower:
+            institution_text = (
+                job.tpo_profile.institution_name
+                if (job.tpo_profile_id and job.tpo_profile)
+                else ""
+            )
             haystack = (
-                f"{job.title} {job.company} {job.location} "
+                f"{job.title} {job.company} {job.location} {institution_text} "
                 f"{' '.join(job.required_skills or [])} {job.description_sanitized[:600]}"
             ).lower()
             if q_lower not in haystack:
                 continue
         if skill_filters:
-            job_skill_set = {str(sk).lower() for sk in (job.required_skills or [])}
+            job_skill_set = {
+                str(sk).lower()
+                for sk in [*(job.required_skills or []), *(job.preferred_skills or [])]
+            }
             if not any(
                 any(flt in jsk for jsk in job_skill_set)
                 for flt in skill_filters
             ):
                 continue
 
+        is_eligible, elig_reasons = evaluate_student_eligibility(job, student_profile)
+        if eligible_only and is_eligible is False:
+            continue
+
         breakdown = _compute_job_match(job, student_skills, student_loc, edu_level, pref_mode)
-        scored.append((job, breakdown))
+        scored.append((job, breakdown, is_eligible, elig_reasons))
 
     def _ts(dt: datetime | None) -> float:
         if dt is None:
@@ -250,20 +304,31 @@ def search_jobs(
         return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).timestamp()
 
     if sort == "match":
-        scored.sort(key=lambda pair: (pair[1].match_score, _ts(pair[0].posted_at)), reverse=True)
+        scored.sort(
+            key=lambda item: (item[1].match_score, _ts(item[0].published_at or item[0].posted_at)),
+            reverse=True,
+        )
     elif sort == "salary":
         scored.sort(
-            key=lambda pair: (
-                pair[0].salary_max or pair[0].salary_min or -1.0,
-                pair[1].match_score,
+            key=lambda item: (
+                item[0].salary_max or item[0].salary_min or -1.0,
+                item[1].match_score,
             ),
             reverse=True,
         )
+    elif sort == "deadline":
+        scored.sort(
+            key=lambda item: (
+                item[0].expires_at is None,
+                _ts(item[0].expires_at) if item[0].expires_at is not None else float("inf"),
+                -item[1].match_score,
+            )
+        )
     else:
         scored.sort(
-            key=lambda pair: (
-                _ts(pair[0].posted_at or pair[0].last_verified_at),
-                pair[1].match_score,
+            key=lambda item: (
+                _ts(item[0].published_at or item[0].posted_at or item[0].last_verified_at),
+                item[1].match_score,
             ),
             reverse=True,
         )
@@ -275,8 +340,16 @@ def search_jobs(
     slice_items = scored[start : start + page_size]
 
     summaries = [
-        _to_job_summary(job, bd, job.id in saved_ids, app_map.get(job.id))
-        for job, bd in slice_items
+        _to_job_summary(
+            job,
+            bd,
+            job.id in saved_ids,
+            app_map.get(job.id),
+            is_eligible=is_elig,
+            eligibility_reasons=elig_reasons,
+            external_clicked_at=click_map.get(job.id),
+        )
+        for job, bd, is_elig, elig_reasons in slice_items
     ]
     source_statuses = [
         JobSourceStatus(
@@ -305,7 +378,7 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
     expire_overdue_tpo_opportunities(db)
     job = db.scalar(
         select(Job)
-        .options(joinedload(Job.source))
+        .options(joinedload(Job.source), joinedload(Job.tpo_profile))
         .where(
             Job.id == job_id,
             Job.is_active.is_(True),
@@ -318,16 +391,59 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
     db.add(JobView(user_id=user.id, job_id=job.id))
     db.commit()
 
+    student_profile = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
     student_skills, student_loc, edu_level, pref_mode = _get_student_context(db, user)
-    saved_ids, app_map = _student_saved_and_apps(db, user)
+    saved_ids, app_map, click_map = _student_saved_and_apps(db, user)
+    is_eligible, elig_reasons = evaluate_student_eligibility(job, student_profile)
     breakdown = _compute_job_match(job, student_skills, student_loc, edu_level, pref_mode)
-    summary = _to_job_summary(job, breakdown, job.id in saved_ids, app_map.get(job.id))
+    summary = _to_job_summary(
+        job,
+        breakdown,
+        job.id in saved_ids,
+        app_map.get(job.id),
+        is_eligible=is_eligible,
+        eligibility_reasons=elig_reasons,
+        external_clicked_at=click_map.get(job.id),
+    )
 
     return JobDetail(
         **summary.model_dump(),
         description_sanitized=job.description_sanitized,
+        responsibilities=job.responsibilities,
+        preferred_skills=list(job.preferred_skills or []),
+        company_logo_url=job.company_logo_url,
+        contact_info=job.contact_info,
+        additional_instructions=job.additional_instructions,
         expires_at=job.expires_at,
         match_breakdown=breakdown,
+    )
+
+
+def record_external_apply_click(
+    db: Session, user: User, job_id: uuid.UUID
+) -> ExternalApplyClickData:
+    """Track external apply link click separately from confirmed applications."""
+    expire_overdue_tpo_opportunities(db)
+    job = db.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.is_active.is_(True),
+            Job.opportunity_status == "published",
+        )
+    )
+    if job is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job listing not found")
+
+    click = ExternalApplyClick(user_id=user.id, job_id=job.id)
+    db.add(click)
+    job.external_apply_clicks = (job.external_apply_clicks or 0) + 1
+    db.commit()
+    db.refresh(click)
+    return ExternalApplyClickData(
+        job_id=job.id,
+        clicked_at=click.clicked_at,
+        external_apply_clicks=job.external_apply_clicks,
+        apply_url=job.apply_url,
     )
 
 
@@ -370,23 +486,43 @@ def list_saved_jobs(db: Session, user: User) -> list[JobSummary]:
         db.scalars(
             select(SavedJob)
             .options(joinedload(SavedJob.job).joinedload(Job.source))
+            .options(joinedload(SavedJob.job).joinedload(Job.tpo_profile))
             .where(SavedJob.user_id == user.id)
             .order_by(SavedJob.created_at.desc())
         ).all()
     )
+    student_profile = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
     student_skills, student_loc, edu_level, pref_mode = _get_student_context(db, user)
-    _, app_map = _student_saved_and_apps(db, user)
+    _, app_map, click_map = _student_saved_and_apps(db, user)
 
     results: list[JobSummary] = []
     for row in rows:
         if row.job is None:
             continue
+        is_eligible, elig_reasons = evaluate_student_eligibility(row.job, student_profile)
         bd = _compute_job_match(row.job, student_skills, student_loc, edu_level, pref_mode)
-        results.append(_to_job_summary(row.job, bd, True, app_map.get(row.job.id)))
+        results.append(
+            _to_job_summary(
+                row.job,
+                bd,
+                True,
+                app_map.get(row.job.id),
+                is_eligible=is_eligible,
+                eligibility_reasons=elig_reasons,
+                external_clicked_at=click_map.get(row.job.id),
+            )
+        )
     return results
 
 
 def _serialize_application(app: JobApplication) -> JobApplicationRead:
+    is_tpo = app.job.tpo_profile_id is not None
+    institution = app.job.tpo_profile.institution_name if (is_tpo and app.job.tpo_profile) else None
+    attribution = (
+        f"Posted by TPO · {institution}"
+        if is_tpo and institution
+        else ("Posted by TPO" if is_tpo else app.job.source.attribution_text)
+    )
     return JobApplicationRead(
         id=app.id,
         job_id=app.job_id,
@@ -395,8 +531,8 @@ def _serialize_application(app: JobApplication) -> JobApplicationRead:
         location=app.job.location,
         remote_type=app.job.remote_type,
         apply_url=app.job.apply_url,
-        source_name=app.job.source.display_name,
-        attribution_text=app.job.source.attribution_text,
+        source_name="Posted by TPO" if is_tpo else app.job.source.display_name,
+        attribution_text=attribution,
         status=app.status,  # type: ignore[arg-type]
         applied_at=app.applied_at,
         notes=app.notes,

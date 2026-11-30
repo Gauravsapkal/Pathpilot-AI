@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -48,17 +48,31 @@ class JobSummary(BaseModel):
     salary_min: float | None = None
     salary_max: float | None = None
     salary_currency: str | None = None
+    compensation_label: str | None = None
     posted_at: datetime | None = None
+    deadline_at: datetime | None = None
     last_verified_at: datetime
     apply_url: str
+    is_tpo_posted: bool = False
+    posted_by_institution: str | None = None
+    opportunity_type: str | None = None
+    eligibility_criteria: dict[str, Any] = Field(default_factory=dict)
+    is_eligible: bool | None = None
+    eligibility_reasons: list[str] = Field(default_factory=list)
     match_score: int = Field(ge=0, le=100)
     matched_skills: list[str]
     is_saved: bool = False
     application_status: ApplicationStatus | None = None
+    external_clicked_at: datetime | None = None
 
 
 class JobDetail(JobSummary):
     description_sanitized: str
+    responsibilities: str | None = None
+    preferred_skills: list[str] = Field(default_factory=list)
+    company_logo_url: str | None = None
+    contact_info: str | None = None
+    additional_instructions: str | None = None
     expires_at: datetime | None = None
     match_breakdown: JobMatchBreakdown
 
@@ -94,6 +108,18 @@ class SaveToggleData(BaseModel):
 
 class SaveToggleResponse(BaseModel):
     data: SaveToggleData
+    meta: MetaInfo
+
+
+class ExternalApplyClickData(BaseModel):
+    job_id: uuid.UUID
+    clicked_at: datetime
+    external_apply_clicks: int
+    apply_url: str
+
+
+class ExternalApplyClickResponse(BaseModel):
+    data: ExternalApplyClickData
     meta: MetaInfo
 
 

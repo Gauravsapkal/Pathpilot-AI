@@ -140,7 +140,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 
 ### Upgrade Phase C — TPO Dashboard & Opportunity Management
 
-**Status:** Complete (Awaiting User Approval for Phase D — Student-Side Opportunity Integration)
+**Status:** Complete (Superseded by Phase D below)
 
 #### Key Deliverables
 
@@ -157,4 +157,28 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - **Verification Results:**
   - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 96 source files), `pytest -v` (`37 passed`), `alembic upgrade ... --sql` (exit 0).
   - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium route & modal check against Vite dist (`PLAYWRIGHT_PHASE_C_UI_OK`, `0` console/page errors), plus added `frontend/tests/phase-c-tpo-opportunities.spec.ts` (live Docker Compose E2E suite skipped while `com.docker.service` is stopped).
-- **Awaiting user approval to start Phase D — Student-Side Opportunity Integration & Eligibility Notifications.**
+- **Completed Phase D — Student-Side Opportunity Integration & Eligibility Notifications.**
+
+---
+
+### Upgrade Phase D — Student-Side Opportunity Integration & Eligibility Notifications
+
+**Status:** Complete (Awaiting User Approval for Phase E — System Health UI Removal)
+
+#### Key Deliverables
+
+- **Database & Migration (`0012_phase_d_notifications`):**
+  - Added `external_apply_clicks` (`ExternalApplyClick`) to track external application link visits separately from confirmed/self-reported `job_applications` (`JobApplication`).
+  - Added `student_notifications` (`StudentNotification`) with `uq_student_notifications_dedup` (`user_id`, `job_id`, `notification_type`) to eliminate duplicate opportunity alerts, plus `notification_preferences` (`NotificationPreference`) for per-channel (`tpo_opportunities_in_app`, `tpo_opportunities_email`), role-type (`include_jobs`, `include_internships`), and location preferences.
+  - Verified PostgreSQL DDL via `alembic upgrade 0011_phase_c_tpo_opportunities:0012_phase_d_notifications --sql`.
+- **Backend Discovery, Eligibility Matching, Click Separation & Notifications:**
+  - Created [eligibility_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/eligibility_service.py) evaluating `required_degree`, `eligible_branches`, `graduation_years`, `min_cgpa`, `min_percentage`, and `max_backlogs` cleanly against `StudentProfile`.
+  - Extended `GET /api/v1/jobs` (`source_scope`, `opportunity_type`, `eligible_only`, `sort=deadline|newest|match|salary`), `JobSummary` / `JobDetail` (`is_tpo_posted`, `posted_by_institution`, `attribution_text`, `deadline_at`, `compensation_label`, `is_eligible`, `eligibility_reasons`, `external_clicked_at`), and added `POST /api/v1/jobs/{job_id}/external-click`.
+  - Added `notification_service.py` & `/api/v1/notifications*` (`GET`, `POST /{id}/read`, `POST /read-all`, `GET/PUT /preferences`), hooked `dispatch_tpo_opportunity_notifications` into TPO publish and Admin re-publish flows reusing `send_transactional_email` and live WebSocket broadcasts (`type="tpo_opportunity"`).
+- **Frontend Jobs Discovery & Notification Preferences UI:**
+  - Upgraded [JobsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/JobsPage.tsx) with `"Posted by TPO"` badges, institution attribution, deadline display, source/category/skills/salary/eligibility filters, `Deadline Soonest` & `Newest First` sorting, external link click tracking (`External Link Visited` badge kept strictly separate from `Status: applied`), and full TPO details inside the Inspect modal.
+  - Added [NotificationPreferencesCard.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/NotificationPreferencesCard.tsx) inside both `JobsPage` (`Job Alerts` tab) and [SettingsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/SettingsPage.tsx) (`Notifications` tab), and hydrated persistent DB notifications inside [realtime.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/realtime.tsx).
+- **Verification Results:**
+  - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 101 source files), `pytest -v` (`38 passed`), `alembic upgrade ... --sql` (exit 0).
+  - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium smoke check against Vite dist (`PLAYWRIGHT_PHASE_D_UI_OK`, `0` console/page errors), plus added [phase-d-student-tpo.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-d-student-tpo.spec.ts) (live Docker E2E skipped while `com.docker.service` is stopped).
+- **Awaiting user approval to start Phase E — Remove User-Facing System Health Module.**

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 
+import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 export interface LiveNotification {
@@ -49,6 +50,33 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let reconnectTimer: number | null = null;
     let heartbeatTimer: number | null = null;
 
+    // Load persistent DB notifications (such as eligibility-matched TPO drives)
+    void apiRequest<{
+      items: Array<{
+        id: string;
+        title: string;
+        message: string;
+        href: string;
+        is_read: boolean;
+        created_at: string;
+      }>;
+    }>("/notifications")
+      .then((res) => {
+        if (closedIntentionally) return;
+        const mapped: LiveNotification[] = (res.data.items ?? []).map((n) => ({
+          id: n.id,
+          title: n.title,
+          description: n.message,
+          href: n.href || "/jobs",
+          timeAgo: new Date(n.created_at).toLocaleDateString(),
+          unread: !n.is_read,
+        }));
+        setNotifications(mapped);
+      })
+      .catch(() => {
+        // Ignore silent fetch errors during token transitions
+      });
+
     const connect = () => {
       if (closedIntentionally) return;
       try {
@@ -71,7 +99,11 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
         try {
           const payload = JSON.parse(String(event.data)) as Record<string, unknown>;
           const type = String(payload.type ?? "");
-          if (type === "jobs_synced" || type === "application_updated") {
+          if (
+            type === "jobs_synced" ||
+            type === "application_updated" ||
+            type === "tpo_opportunity"
+          ) {
             const title = String(payload.title ?? "Workspace update");
             const description = String(payload.description ?? "Updated data is available.");
             const href = String(payload.href ?? "/jobs");
@@ -84,9 +116,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
                 timeAgo: "Just now",
                 unread: true,
               },
-              ...prev.slice(0, 14),
+              ...prev.slice(0, 19),
             ]);
-            if (type === "jobs_synced") {
+            if (type === "jobs_synced" || type === "tpo_opportunity") {
               void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
             } else {
               void queryClient.invalidateQueries({ queryKey: ["applications-me"] });
@@ -129,7 +161,10 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
   const markAllRead = React.useCallback(() => {
     setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
-  }, []);
+    if (accessToken && user?.is_verified) {
+      void apiRequest("/notifications/read-all", { method: "POST" }).catch(() => {});
+    }
+  }, [accessToken, user?.is_verified]);
 
   const value = React.useMemo(
     () => ({ connected, notifications, markAllRead }),

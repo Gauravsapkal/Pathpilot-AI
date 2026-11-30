@@ -23,6 +23,7 @@ from app.schemas.tpo import (
     TPOOpportunityUpdate,
 )
 from app.services.admin_service import record_audit_log
+from app.services.notification_service import dispatch_tpo_opportunity_notifications
 from app.services.realtime_hub import publish_realtime_event
 
 TPO_PROVIDER_KEY = "tpo_portal"
@@ -326,12 +327,13 @@ def create_opportunity(
     db.refresh(job)
 
     if is_pub:
+        dispatch_tpo_opportunity_notifications(db, job)
         publish_realtime_event(
             {
-                "type": "tpo_opportunity_published",
+                "type": "jobs_synced",
                 "title": f"New Campus Opportunity: {job.title}",
-                "description": f"{tpo.institution_name} · {job.company}",
-                "href": "/jobs",
+                "description": f"Posted by TPO ({tpo.institution_name}) · {job.company}",
+                "href": "/jobs?scope=tpo",
             }
         )
 
@@ -460,12 +462,13 @@ def publish_opportunity(
     db.commit()
     db.refresh(job)
 
+    dispatch_tpo_opportunity_notifications(db, job)
     publish_realtime_event(
         {
-            "type": "tpo_opportunity_published",
+            "type": "jobs_synced",
             "title": f"New Campus Opportunity: {job.title}",
-            "description": f"{tpo.institution_name} · {job.company}",
-            "href": "/jobs",
+            "description": f"Posted by TPO ({tpo.institution_name}) · {job.company}",
+            "href": "/jobs?scope=tpo",
         }
     )
 
