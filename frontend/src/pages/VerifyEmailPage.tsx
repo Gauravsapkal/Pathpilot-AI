@@ -69,7 +69,7 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="app-mesh-bg flex min-h-screen flex-col bg-background">
       <PublicNavbar />
 
       <main

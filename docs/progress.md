@@ -187,7 +187,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 
 ### Upgrade Phase E — Remove User-Facing System Health Module
 
-**Status:** Complete (Awaiting User Approval for Phase F — Complete Glassmorphic UI/UX Redesign)
+**Status:** Complete (Superseded by Phase F below)
 
 #### Key Deliverables
 
@@ -200,4 +200,24 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - **Verification Results:**
   - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), zero remaining `/health` or `"System Health"` UI references, Playwright Chromium check (`PLAYWRIGHT_PHASE_E_UI_OK`, `0` console/page errors).
   - Backend: `pytest tests/test_health.py -v` (`5 passed`).
-- **Awaiting user approval to start Phase F — Complete UI/UX Glassmorphic Redesign.**
+- **Completed Phase F — Complete Glassmorphic UI/UX Redesign & Light/Dark Theme.**
+
+---
+
+### Upgrade Phase F — Complete Glassmorphic UI/UX Redesign & Light/Dark Theme
+
+**Status:** Complete (Awaiting User Approval for Phase G — Resume Upload & Automatic Profile Autofill)
+
+#### Key Deliverables
+
+- **Design Tokens & Light/Dark Theme (`theme.tsx`, `index.css`, `tailwind.config.ts`):**
+  - Added [theme.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/theme.tsx) (`ThemeProvider`, `useTheme`, `ThemeToggle`) wired in [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx) with persisted light/dark preference (`pathpilot_theme`).
+  - Redesigned [index.css](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/index.css) & [tailwind.config.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tailwind.config.ts) around deep midnight navy, ocean blue, cyan accents, subtle violet gradients, `.glass-surface`, `.glass-nav`, `.app-mesh-bg`, and motion-safe `animate-fade-in-up` transitions.
+- **Shared Shell, Navigation & Core UI Primitives:**
+  - Upgraded [card.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/card.tsx), [button.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/button.tsx), [badge.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/badge.tsx), [input.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/input.tsx), [select.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/select.tsx), [textarea.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/textarea.tsx), [table.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/table.tsx), [modal.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/modal.tsx), and [tabs.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/ui/tabs.tsx) with frosted glass surfaces, backdrop blur, dark-mode contrast, and smooth micro-interactions across all 16 application areas.
+  - Upgraded [AppShell.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/AppShell.tsx), [Header.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Header.tsx), [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx) (distinct cyan-navy TPO visual identity vs ocean-blue Student vs slate-violet Admin), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx), and [Charts.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Charts.tsx).
+  - Polished [LandingPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LandingPage.tsx), auth pages ([LoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LoginPage.tsx), [TpoLoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoLoginPage.tsx), [RegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RegisterPage.tsx), [TpoRegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoRegisterPage.tsx), [VerifyEmailPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/VerifyEmailPage.tsx), [ResetPasswordPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ResetPasswordPage.tsx)), [StudentDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/StudentDashboardPage.tsx), [JobsPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/JobsPage.tsx), and [TpoDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoDashboardPage.tsx).
+- **Verification Results:**
+  - `npm run lint`, `npm run typecheck`, `npm run build` (`tsc -b && vite build`): exited `0`.
+  - Playwright Chromium light/dark desktop (`1280x800`) + mobile (`390x844`) verification: `PLAYWRIGHT_PHASE_F_UI_OK` (`0` runtime/console errors).
+- **Awaiting user approval to start Phase G — Resume Upload and Automatic Profile Autofill.**

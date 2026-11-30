@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { ThemeToggle } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const PUBLIC_LINKS = [
@@ -17,7 +18,7 @@ export function PublicNavbar() {
   const { user } = useAuth();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur">
+    <header className="glass-nav sticky top-0 z-40 border-b border-border/70">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground"
@@ -47,9 +48,9 @@ export function PublicNavbar() {
                 to={link.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "rounded-xl px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
-                    ? "bg-indigo-50 text-indigo-700"
+                    ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                 )}
               >
@@ -70,6 +71,7 @@ export function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           {user ? (
             <Button asChild variant="accent" size="sm">
               <Link
@@ -155,7 +157,7 @@ export function PublicNavbar() {
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-border bg-card">
+    <footer className="glass-nav border-t border-border/70">
       <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
         <div>
           <p className="font-display font-bold text-foreground">PathPilot AI</p>

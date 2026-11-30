@@ -74,7 +74,16 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
             onClick={onCloseMobile}
             className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white shadow-sm">
+            <span
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-sm",
+                mode === "tpo"
+                  ? "bg-gradient-to-br from-slate-900 via-blue-700 to-cyan-500"
+                  : mode === "admin"
+                    ? "bg-gradient-to-br from-slate-900 via-indigo-700 to-violet-600"
+                    : "bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500"
+              )}
+            >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <span>
@@ -113,9 +122,11 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
                 onClick={onCloseMobile}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
-                    ? "bg-indigo-50 text-indigo-700"
+                    ? mode === "tpo"
+                      ? "bg-gradient-to-r from-cyan-500/15 to-blue-600/10 text-cyan-800 shadow-sm ring-1 ring-cyan-500/25 dark:text-cyan-200"
+                      : "bg-gradient-to-r from-blue-600/15 to-indigo-500/10 text-blue-700 shadow-sm ring-1 ring-blue-500/20 dark:text-cyan-200"
                     : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                 )}
               >
@@ -161,7 +172,7 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-card lg:block">
+      <aside className="glass-nav hidden w-64 shrink-0 border-r border-border/70 lg:block">
         {content}
       </aside>
 
@@ -172,8 +183,8 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
           aria-modal="true"
           aria-label="Mobile navigation"
         >
-          <div className="fixed inset-0 bg-slate-950/40" onClick={onCloseMobile} />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-border bg-card shadow-xl">
+          <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onCloseMobile} />
+          <aside className="glass-nav relative z-10 h-full w-72 max-w-[85vw] border-r border-border/70 shadow-elevated">
             {content}
           </aside>
         </div>

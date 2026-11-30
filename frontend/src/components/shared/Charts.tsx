@@ -29,6 +29,14 @@ export interface TpoPerformanceChartPoint {
   saves: number;
 }
 
+const TOOLTIP_STYLE = {
+  backgroundColor: "hsl(var(--popover))",
+  borderColor: "hsl(var(--border))",
+  color: "hsl(var(--popover-foreground))",
+  borderRadius: "14px",
+  fontSize: "12px",
+};
+
 export function SkillProgressAreaChart({ data }: { data: SkillSeriesPoint[] }) {
   return (
     <div className="h-64 w-full">
@@ -36,11 +44,11 @@ export function SkillProgressAreaChart({ data }: { data: SkillSeriesPoint[] }) {
         <AreaChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="pathpilotIndigoFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.28} />
-              <stop offset="95%" stopColor="#7C3AED" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#2563EB" stopOpacity={0.32} />
+              <stop offset="95%" stopColor="#06B6D4" stopOpacity={0.03} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
           <XAxis dataKey="week" tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
           <YAxis
             domain={[0, 100]}
@@ -48,19 +56,12 @@ export function SkillProgressAreaChart({ data }: { data: SkillSeriesPoint[] }) {
             axisLine={false}
             tickLine={false}
           />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E2E8F0",
-              borderRadius: "12px",
-              fontSize: "12px",
-            }}
-          />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
           <Area
             type="monotone"
             dataKey="readiness"
             name="Readiness %"
-            stroke="#4F46E5"
+            stroke="#2563EB"
             strokeWidth={2.5}
             fillOpacity={1}
             fill="url(#pathpilotIndigoFill)"
@@ -76,18 +77,11 @@ export function CareerDemandBarChart({ data }: { data: CareerDemandPoint[] }) {
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 12, left: -14, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
           <XAxis dataKey="career" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E2E8F0",
-              borderRadius: "12px",
-              fontSize: "12px",
-            }}
-          />
-          <Bar dataKey="students" name="Students (Demo)" fill="#6366F1" radius={[8, 8, 0, 0]} />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Bar dataKey="students" name="Students (Demo)" fill="#3B82F6" radius={[8, 8, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -99,19 +93,12 @@ export function TpoPerformanceBarChart({ data }: { data: TpoPerformanceChartPoin
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 12, left: -14, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
           <XAxis dataKey="label" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
           <YAxis allowDecimals={false} tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#FFFFFF",
-              borderColor: "#E2E8F0",
-              borderRadius: "12px",
-              fontSize: "12px",
-            }}
-          />
-          <Bar dataKey="views" name="Views" fill="#4F46E5" radius={[6, 6, 0, 0]} />
-          <Bar dataKey="externalClicks" name="Apply Clicks" fill="#0EA5E9" radius={[6, 6, 0, 0]} />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Bar dataKey="views" name="Views" fill="#2563EB" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="externalClicks" name="Apply Clicks" fill="#06B6D4" radius={[6, 6, 0, 0]} />
           <Bar dataKey="applications" name="Applications" fill="#10B981" radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>

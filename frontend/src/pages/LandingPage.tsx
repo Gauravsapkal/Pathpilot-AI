@@ -60,12 +60,12 @@ const FEATURES = [
 
 export function LandingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="app-mesh-bg flex min-h-screen flex-col bg-background">
       <PublicNavbar />
 
       <main id="main-content" className="flex-1">
-        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-indigo-50/80 via-background to-background">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-20">
+        <section className="relative overflow-hidden border-b border-border/70 bg-gradient-to-b from-blue-500/10 via-cyan-500/5 to-transparent dark:from-blue-600/15 dark:via-cyan-500/5">
+          <div className="animate-fade-in-up mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-20">
             <div className="space-y-6 lg:col-span-7">
               <Badge variant="purple" className="px-3 py-1 text-xs">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -74,7 +74,7 @@ export function LandingPage() {
 
               <h1 className="font-display text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">
                 Your Skills. Your Potential.{" "}
-                <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 bg-clip-text text-transparent dark:from-sky-400 dark:via-indigo-300 dark:to-cyan-300">
                   Your Career.
                 </span>
               </h1>

@@ -310,18 +310,18 @@ export function TpoDashboardPage() {
     <AppShell title="TPO Placement Portal" mode="tpo">
       <div className="space-y-6">
         {!isApproved ? (
-          <Card className="border-amber-200 bg-amber-50/70">
+          <Card className="border-amber-200/80 bg-amber-50/75 dark:border-amber-400/30 dark:bg-amber-500/10">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <ShieldAlert className="h-5 w-5 text-amber-700" aria-hidden="true" />
+                  <ShieldAlert className="h-5 w-5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                   <div>
-                    <CardTitle className="text-amber-950">
+                    <CardTitle className="text-amber-950 dark:text-amber-100">
                       {profile.approval_status === "pending"
                         ? "Pending Administrator Approval"
                         : `Institutional Approval Status: ${profile.approval_status.toUpperCase()}`}
                     </CardTitle>
-                    <CardDescription className="text-amber-900">
+                    <CardDescription className="text-amber-900 dark:text-amber-200/90">
                       {profile.approval_status === "pending"
                         ? "A PathPilot administrator must approve your campus placement cell before you can create or publish opportunities."
                         : profile.rejection_reason ||
@@ -336,15 +336,15 @@ export function TpoDashboardPage() {
             </CardHeader>
           </Card>
         ) : (
-          <Card className="border-emerald-200 bg-emerald-50/50">
+          <Card className="border-cyan-200/80 bg-gradient-to-r from-blue-50/85 via-cyan-50/70 to-emerald-50/65 dark:border-cyan-400/25 dark:from-blue-950/50 dark:via-slate-900/70 dark:to-cyan-950/40">
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-cyan-300" aria-hidden="true" />
                 <div>
-                  <CardTitle className="text-emerald-950">
+                  <CardTitle className="text-slate-900 dark:text-cyan-100">
                     Institutional TPO Account Approved — {profile.institution_name}
                   </CardTitle>
-                  <CardDescription className="text-emerald-900">
+                  <CardDescription className="text-slate-700 dark:text-slate-300">
                     Signed in as {profile.full_name} ({profile.designation}) •{" "}
                     {profile.department}
                   </CardDescription>

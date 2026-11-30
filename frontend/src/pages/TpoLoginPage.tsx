@@ -81,12 +81,12 @@ export function TpoLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="app-mesh-bg flex min-h-screen flex-col bg-background">
       <PublicNavbar />
 
       <main
         id="main-content"
-        className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-12 sm:px-6"
+        className="animate-fade-in-up mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-12 sm:px-6"
       >
         <Card className="shadow-elevated">
           <CardHeader className="space-y-2">

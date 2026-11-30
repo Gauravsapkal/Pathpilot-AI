@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { NotificationMenu, ProfileMenu } from "@/components/shared/Menus";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/lib/theme";
 
 interface HeaderProps {
   title: string;
@@ -27,7 +28,7 @@ export function Header({ title, mode, onOpenMobileMenu }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-6">
+    <header className="glass-nav sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border/70 px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <Button
           type="button"
@@ -54,6 +55,7 @@ export function Header({ title, mode, onOpenMobileMenu }: HeaderProps) {
       </form>
 
       <div className="flex items-center gap-2">
+        <ThemeToggle />
         <NotificationMenu />
         <ProfileMenu mode={mode} />
       </div>

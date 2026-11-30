@@ -671,7 +671,7 @@ function LiveJobsWorkspace() {
 
   return (
     <AppShell title="Job Discovery & Applications" mode="student">
-      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="glass-surface flex flex-col gap-3 rounded-2xl border border-blue-200/70 bg-blue-50/55 p-4 dark:border-cyan-400/20 dark:bg-blue-500/10 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-foreground">
             Cached Provider Feed (Zero Request-Time Scraping)

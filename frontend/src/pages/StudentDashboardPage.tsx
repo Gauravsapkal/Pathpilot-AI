@@ -89,7 +89,7 @@ export function StudentDashboardPage() {
   return (
     <AppShell title="Student Dashboard" mode="student">
       {profile ? (
-        <div className="flex flex-col gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="glass-surface flex flex-col gap-2 rounded-2xl border border-blue-200/70 bg-blue-50/60 px-5 py-4 dark:border-cyan-400/20 dark:bg-blue-500/10 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-display text-lg font-bold text-foreground">
               Welcome, {profile.full_name}

@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth, RequireRole, RequireVerified } from "@/components/shared/RouteGuards";
 import { AuthProvider } from "@/lib/auth";
 import { RealtimeProvider } from "@/lib/realtime";
+import { ThemeProvider } from "@/lib/theme";
 import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { AssessmentPage } from "@/pages/AssessmentPage";
 import { AssistantPage } from "@/pages/AssistantPage";
@@ -37,10 +38,11 @@ const queryClient = new QueryClient({
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RealtimeProvider>
-          <BrowserRouter>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RealtimeProvider>
+            <BrowserRouter>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -181,6 +183,7 @@ export function App() {
         </RealtimeProvider>
       </AuthProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

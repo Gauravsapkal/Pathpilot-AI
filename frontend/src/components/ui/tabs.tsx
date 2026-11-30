@@ -32,7 +32,7 @@ export function Tabs({ items, value, onValueChange, className }: TabsProps) {
     <div
       role="tablist"
       className={cn(
-        "inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border bg-muted/60 p-1",
+        "glass-surface inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl border p-1 shadow-sm",
         className
       )}
     >
@@ -48,10 +48,10 @@ export function Tabs({ items, value, onValueChange, className }: TabsProps) {
             onClick={() => onValueChange(item.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "bg-card text-foreground shadow-soft ring-1 ring-border/70"
+                : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
             )}
           >
             <span>{item.label}</span>

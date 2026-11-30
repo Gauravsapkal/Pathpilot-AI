@@ -40,7 +40,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -50,7 +50,7 @@ export function Modal({
     >
       <div
         className={cn(
-          "max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-card shadow-elevated",
+          "glass-surface animate-fade-in-up max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border shadow-elevated",
           className
         )}
       >
