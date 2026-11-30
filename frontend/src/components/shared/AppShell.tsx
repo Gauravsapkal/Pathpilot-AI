@@ -5,7 +5,7 @@ import { Sidebar } from "@/components/shared/Sidebar";
 
 interface AppShellProps {
   title: string;
-  mode?: "student" | "admin";
+  mode?: "student" | "tpo" | "admin";
   children: React.ReactNode;
 }
 

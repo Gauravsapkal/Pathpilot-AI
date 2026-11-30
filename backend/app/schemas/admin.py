@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.health import MetaInfo
+from app.schemas.tpo import TPOApprovalStatus
 
 
 class CareerDemandMetric(BaseModel):
@@ -18,6 +19,8 @@ class PlatformAnalyticsOverview(BaseModel):
     total_students: int
     verified_students: int
     total_admins: int
+    total_tpos: int = 0
+    pending_tpo_approvals: int = 0
     assessments_submitted: int
     total_careers: int
     total_skills: int
@@ -289,3 +292,54 @@ class AuditLogItem(BaseModel):
 class AuditLogListResponse(BaseModel):
     data: list[AuditLogItem]
     meta: MetaInfo
+
+
+class AdminTPOItem(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    full_name: str
+    official_email: str
+    institution_name: str
+    department: str
+    designation: str
+    contact_number: str
+    approval_status: TPOApprovalStatus
+    is_verified: bool
+    is_active: bool
+    approved_at: datetime | None = None
+    rejection_reason: str | None = None
+    created_at: datetime
+
+
+class AdminTPOListResponse(BaseModel):
+    data: list[AdminTPOItem]
+    meta: MetaInfo
+
+
+class AdminTPOResponse(BaseModel):
+    data: AdminTPOItem
+    meta: MetaInfo
+
+
+class AdminTPOApprovalUpdate(BaseModel):
+    approval_status: Literal["approved", "rejected", "suspended"]
+    rejection_reason: str | None = Field(default=None, max_length=500)
+
+
+class AdminTPOInviteRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=150)
+    official_email: EmailStr
+    institution_name: str = Field(min_length=2, max_length=220)
+    department: str = Field(min_length=2, max_length=150)
+    designation: str = Field(min_length=2, max_length=120)
+    contact_number: str = Field(min_length=7, max_length=30)
+    temporary_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("temporary_password")
+    @classmethod
+    def validate_password_complexity(cls, value: str) -> str:
+        if not any(ch.isupper() for ch in value):
+            raise ValueError("Password must contain at least one uppercase letter")
+        if not any(ch.isdigit() for ch in value):
+            raise ValueError("Password must contain at least one digit")
+        return value

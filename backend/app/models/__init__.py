@@ -45,6 +45,7 @@ from app.models.roadmap import (
     SkillProgressLog,
 )
 from app.models.system import AuditLog, PlatformMetadata
+from app.models.tpo import TPOProfile
 
 __all__ = [
     "AIConversation",
@@ -86,5 +87,6 @@ __all__ = [
     "StudentProfile",
     "StudentProject",
     "StudentSkill",
+    "TPOProfile",
     "User",
 ]

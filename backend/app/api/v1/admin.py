@@ -31,6 +31,10 @@ from app.schemas.admin import (
     AdminSkillCreate,
     AdminSkillListResponse,
     AdminSkillResponse,
+    AdminTPOApprovalUpdate,
+    AdminTPOInviteRequest,
+    AdminTPOListResponse,
+    AdminTPOResponse,
     AuditLogListResponse,
     PlatformAnalyticsResponse,
     StudentRosterResponse,
@@ -401,3 +405,54 @@ def list_audit_logs(
         db, action=action, resource_type=resource_type, limit=limit
     )
     return AuditLogListResponse(data=logs, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/tpos",
+    response_model=AdminTPOListResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_roles("admin", "super_admin"))],
+)
+def list_tpos(
+    request: Request,
+    approval_status: str | None = Query(default=None, max_length=20),
+    db: Session = Depends(get_db),
+) -> AdminTPOListResponse:
+    """List TPO accounts and their approval status."""
+    items = admin_service.list_admin_tpos(db, approval_status=approval_status)
+    return AdminTPOListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.post(
+    "/tpos/invite",
+    response_model=AdminTPOResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def invite_tpo(
+    payload: AdminTPOInviteRequest,
+    request: Request,
+    actor: User = Depends(require_roles("admin", "super_admin")),
+    db: Session = Depends(get_db),
+) -> AdminTPOResponse:
+    """Invite and pre-approve an institutional TPO account."""
+    item = admin_service.invite_admin_tpo(db, actor, payload, client_ip=_client_ip(request))
+    return AdminTPOResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.patch(
+    "/tpos/{tpo_id}/approval",
+    response_model=AdminTPOResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_tpo_approval(
+    tpo_id: uuid.UUID,
+    payload: AdminTPOApprovalUpdate,
+    request: Request,
+    actor: User = Depends(require_roles("admin", "super_admin")),
+    db: Session = Depends(get_db),
+) -> AdminTPOResponse:
+    """Approve, reject, or suspend a TPO account (audited)."""
+    item = admin_service.update_tpo_approval(
+        db, actor, tpo_id, payload, client_ip=_client_ip(request)
+    )
+    return AdminTPOResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))

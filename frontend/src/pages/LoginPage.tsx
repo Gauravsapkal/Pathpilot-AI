@@ -54,7 +54,10 @@ export function LoginPage() {
         navigate(redirectFrom, { replace: true });
         return;
       }
-      navigate(user.role === "student" ? "/dashboard" : "/admin", { replace: true });
+      navigate(
+        user.role === "student" ? "/dashboard" : user.role === "tpo" ? "/tpo" : "/admin",
+        { replace: true }
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
@@ -183,11 +186,25 @@ export function LoginPage() {
               </Button>
             </form>
 
-            <div className="border-t border-border pt-4 text-center text-sm text-muted-foreground">
-              New to PathPilot AI?{" "}
-              <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-700">
-                Create a student account
-              </Link>
+            <div className="space-y-2 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+              <p>
+                New to PathPilot AI?{" "}
+                <Link
+                  to="/register"
+                  className="font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  Create a student account
+                </Link>
+              </p>
+              <p className="text-xs">
+                Training &amp; Placement Officer?{" "}
+                <Link
+                  to="/tpo/login"
+                  className="font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  Sign in via TPO Placement Portal
+                </Link>
+              </p>
             </div>
           </CardContent>
         </Card>

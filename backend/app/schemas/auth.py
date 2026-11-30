@@ -15,7 +15,8 @@ EducationLevel = Literal[
     "graduate_fresher",
 ]
 
-UserRole = Literal["student", "admin", "super_admin"]
+UserRole = Literal["student", "tpo", "admin", "super_admin"]
+TPOApprovalStatus = Literal["pending", "approved", "rejected", "suspended"]
 
 
 class RegisterRequest(BaseModel):
@@ -76,6 +77,7 @@ class UserPublic(BaseModel):
     is_verified: bool
     is_active: bool
     ai_data_consent: bool
+    tpo_approval_status: TPOApprovalStatus | None = None
     created_at: datetime
     last_login_at: datetime | None = None
 

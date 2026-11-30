@@ -1,12 +1,13 @@
 import re
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.security import hash_ip
+from app.core.security import hash_ip, hash_password
 from app.integrations.jobs.normalizer import validate_apply_url
 from app.models.ai import AIConversation, AIMessage, ResumeAnalysis
 from app.models.assessment import Assessment
@@ -17,6 +18,7 @@ from app.models.prep import InterviewQuestion, ProjectCatalog
 from app.models.profile import Skill, StudentProfile
 from app.models.roadmap import LearningResource, Roadmap
 from app.models.system import AuditLog
+from app.models.tpo import TPOProfile
 from app.schemas.admin import (
     AdminCareerCreate,
     AdminCareerItem,
@@ -35,6 +37,9 @@ from app.schemas.admin import (
     AdminResourceUpdate,
     AdminSkillCreate,
     AdminSkillItem,
+    AdminTPOApprovalUpdate,
+    AdminTPOInviteRequest,
+    AdminTPOItem,
     AuditLogItem,
     CareerDemandMetric,
     PlatformAnalyticsOverview,
@@ -91,6 +96,13 @@ def get_platform_analytics(db: Session) -> PlatformAnalyticsOverview:
     total_admins = (
         db.scalar(select(func.count(User.id)).where(User.role.in_(["admin", "super_admin"]))) or 0
     )
+    total_tpos = db.scalar(select(func.count(TPOProfile.id))) or 0
+    pending_tpo_approvals = (
+        db.scalar(
+            select(func.count(TPOProfile.id)).where(TPOProfile.approval_status == "pending")
+        )
+        or 0
+    )
     assessments_submitted = (
         db.scalar(select(func.count(Assessment.id)).where(Assessment.status == "submitted")) or 0
     )
@@ -146,6 +158,8 @@ def get_platform_analytics(db: Session) -> PlatformAnalyticsOverview:
         total_students=int(total_students),
         verified_students=int(verified_students),
         total_admins=int(total_admins),
+        total_tpos=int(total_tpos),
+        pending_tpo_approvals=int(pending_tpo_approvals),
         assessments_submitted=int(assessments_submitted),
         total_careers=int(total_careers),
         total_skills=int(total_skills),
@@ -672,3 +686,142 @@ def list_audit_logs(
         stmt = stmt.where(AuditLog.resource_type == resource_type.strip())
     rows = list(db.scalars(stmt).all())
     return [AuditLogItem.model_validate(r, from_attributes=True) for r in rows]
+
+
+def _to_admin_tpo_item(profile: TPOProfile) -> AdminTPOItem:
+    return AdminTPOItem(
+        id=profile.id,
+        user_id=profile.user_id,
+        full_name=profile.full_name,
+        official_email=profile.official_email,
+        institution_name=profile.institution_name,
+        department=profile.department,
+        designation=profile.designation,
+        contact_number=profile.contact_number,
+        approval_status=profile.approval_status,  # type: ignore[arg-type]
+        is_verified=bool(profile.user.is_verified) if profile.user else False,
+        is_active=bool(profile.user.is_active) if profile.user else False,
+        approved_at=profile.approved_at,
+        rejection_reason=profile.rejection_reason,
+        created_at=profile.created_at,
+    )
+
+
+def list_admin_tpos(db: Session, *, approval_status: str | None = None) -> list[AdminTPOItem]:
+    """List institutional TPO accounts filtered optionally by approval status."""
+    stmt = (
+        select(TPOProfile)
+        .options(joinedload(TPOProfile.user))
+        .order_by(TPOProfile.created_at.desc())
+    )
+    if approval_status and approval_status.strip():
+        stmt = stmt.where(TPOProfile.approval_status == approval_status.strip())
+    rows = list(db.scalars(stmt).all())
+    return [_to_admin_tpo_item(row) for row in rows]
+
+
+def invite_admin_tpo(
+    db: Session,
+    actor: User,
+    payload: AdminTPOInviteRequest,
+    *,
+    client_ip: str | None = None,
+) -> AdminTPOItem:
+    """Create an admin-invited, pre-approved, pre-verified TPO account."""
+    normalized_email = payload.official_email.strip().lower()
+    if db.scalar(select(User).where(User.email == normalized_email)) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this official email already exists",
+        )
+
+    now = datetime.now(UTC)
+    user = User(
+        email=normalized_email,
+        password_hash=hash_password(payload.temporary_password),
+        role="tpo",
+        is_verified=True,
+        is_active=True,
+        age_confirmed=True,
+        ai_data_consent=False,
+    )
+    db.add(user)
+    db.flush()
+
+    profile = TPOProfile(
+        user_id=user.id,
+        full_name=payload.full_name.strip(),
+        official_email=normalized_email,
+        institution_name=payload.institution_name.strip(),
+        department=payload.department.strip(),
+        designation=payload.designation.strip(),
+        contact_number=payload.contact_number.strip(),
+        approval_status="approved",
+        approved_by_user_id=actor.id,
+        approved_at=now,
+    )
+    db.add(profile)
+    db.flush()
+
+    record_audit_log(
+        db,
+        actor=actor,
+        action="tpo.invited",
+        resource_type="tpo_profile",
+        resource_id=str(profile.id),
+        changes={
+            "official_email": normalized_email,
+            "institution_name": profile.institution_name,
+            "approval_status": "approved",
+        },
+        client_ip=client_ip,
+    )
+    db.commit()
+    db.refresh(profile)
+    profile.user = user
+    return _to_admin_tpo_item(profile)
+
+
+def update_tpo_approval(
+    db: Session,
+    actor: User,
+    tpo_id: uuid.UUID,
+    payload: AdminTPOApprovalUpdate,
+    *,
+    client_ip: str | None = None,
+) -> AdminTPOItem:
+    """Approve, reject, or suspend an institutional TPO profile."""
+    profile = db.scalar(
+        select(TPOProfile).options(joinedload(TPOProfile.user)).where(TPOProfile.id == tpo_id)
+    )
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="TPO profile not found"
+        )
+
+    previous_status = profile.approval_status
+    profile.approval_status = payload.approval_status
+    if payload.approval_status == "approved":
+        profile.approved_by_user_id = actor.id
+        profile.approved_at = datetime.now(UTC)
+        profile.rejection_reason = None
+    else:
+        reason = payload.rejection_reason.strip() if payload.rejection_reason else None
+        profile.rejection_reason = reason
+
+    record_audit_log(
+        db,
+        actor=actor,
+        action="tpo.approval_updated",
+        resource_type="tpo_profile",
+        resource_id=str(profile.id),
+        changes={
+            "previous_status": previous_status,
+            "approval_status": payload.approval_status,
+            "rejection_reason": profile.rejection_reason,
+        },
+        client_ip=client_ip,
+    )
+    db.commit()
+    db.refresh(profile)
+    return _to_admin_tpo_item(profile)

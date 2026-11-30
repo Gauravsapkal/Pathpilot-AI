@@ -35,6 +35,13 @@ class User(Base):
     profile = relationship(
         "StudentProfile", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+    tpo_profile = relationship(
+        "TPOProfile",
+        back_populates="user",
+        uselist=False,
+        foreign_keys="TPOProfile.user_id",
+        cascade="all, delete-orphan",
+    )
     refresh_tokens = relationship(
         "RefreshToken", back_populates="user", cascade="all, delete-orphan"
     )

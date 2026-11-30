@@ -237,14 +237,25 @@ export function RegisterPage() {
               </Button>
             </form>
 
-            <div className="flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                Argon2id password protection
-              </span>
-              <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
-                Already registered? Sign in
-              </Link>
+            <div className="space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  Argon2id password protection
+                </span>
+                <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                  Already registered? Sign in
+                </Link>
+              </div>
+              <p className="text-center">
+                Representing a College Placement Cell?{" "}
+                <Link
+                  to="/tpo/register"
+                  className="font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  Register as TPO
+                </Link>
+              </p>
             </div>
           </CardContent>
         </Card>

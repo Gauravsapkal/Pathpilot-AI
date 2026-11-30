@@ -2,7 +2,8 @@ import * as React from "react";
 
 import { apiRequest, bindAuthTokenHandlers } from "@/lib/api";
 
-export type UserRole = "student" | "admin" | "super_admin";
+export type UserRole = "student" | "tpo" | "admin" | "super_admin";
+export type TpoApprovalStatus = "pending" | "approved" | "rejected" | "suspended";
 
 export type EducationLevel =
   | "class_10"
@@ -19,6 +20,7 @@ export interface AuthUser {
   is_verified: boolean;
   is_active: boolean;
   ai_data_consent: boolean;
+  tpo_approval_status?: TpoApprovalStatus | null;
   created_at: string;
   last_login_at: string | null;
 }
@@ -38,12 +40,24 @@ export interface RegisterInput {
   age_confirmed: boolean;
 }
 
+export interface TpoRegisterInput {
+  full_name: string;
+  official_email: string;
+  institution_name: string;
+  department: string;
+  designation: string;
+  contact_number: string;
+  password: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   isInitializing: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
+  loginTpo: (email: string, password: string) => Promise<AuthUser>;
   registerAccount: (input: RegisterInput) => Promise<AuthUser>;
+  registerTpo: (input: TpoRegisterInput) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<string | null>;
   refreshUser: () => Promise<AuthUser | null>;
@@ -126,8 +140,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [setSession]
   );
 
+  const loginTpo = React.useCallback(
+    async (email: string, password: string): Promise<AuthUser> => {
+      const res = await apiRequest<SessionPayload>("/tpo/auth/login", {
+        method: "POST",
+        skipAuthRefresh: true,
+        body: JSON.stringify({ email, password }),
+      });
+      setSession(res.data.access_token, res.data.user);
+      return res.data.user;
+    },
+    [setSession]
+  );
+
   const registerAccount = React.useCallback(async (input: RegisterInput): Promise<AuthUser> => {
     const res = await apiRequest<AuthUser>("/auth/register", {
+      method: "POST",
+      skipAuthRefresh: true,
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  }, []);
+
+  const registerTpo = React.useCallback(async (input: TpoRegisterInput): Promise<AuthUser> => {
+    const res = await apiRequest<AuthUser>("/tpo/auth/register", {
       method: "POST",
       skipAuthRefresh: true,
       body: JSON.stringify(input),
@@ -163,7 +199,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         accessToken,
         isInitializing,
         login,
+        loginTpo,
         registerAccount,
+        registerTpo,
         logout,
         refreshSession,
         refreshUser,

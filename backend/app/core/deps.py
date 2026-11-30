@@ -4,12 +4,14 @@ from collections.abc import Callable
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.auth import User
+from app.models.tpo import TPOProfile
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -64,6 +66,35 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
         return current_user
 
     return _role_guard
+
+
+def get_current_tpo_profile(
+    current_user: User = Depends(require_roles("tpo")),
+    db: Session = Depends(get_db),
+) -> TPOProfile:
+    """Resolve verified TPO user's institutional placement profile."""
+    profile = db.scalar(select(TPOProfile).where(TPOProfile.user_id == current_user.id))
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="TPO institutional profile is missing",
+        )
+    return profile
+
+
+def require_approved_tpo(
+    profile: TPOProfile = Depends(get_current_tpo_profile),
+) -> TPOProfile:
+    """Enforce admin approval before a TPO can manage placement opportunities."""
+    if profile.approval_status != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "TPO account requires administrator approval before publishing or "
+                f"managing opportunities (current status: {profile.approval_status})"
+            ),
+        )
+    return profile
 
 
 def verify_cookie_origin(request: Request) -> None:

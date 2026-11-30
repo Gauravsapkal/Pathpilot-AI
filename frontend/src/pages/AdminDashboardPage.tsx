@@ -3,6 +3,7 @@ import {
   Activity,
   Bot,
   Briefcase,
+  Building2,
   Database,
   Layers,
   Plus,
@@ -32,13 +33,32 @@ import {
 } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { ApiError, apiRequest } from "@/lib/api";
-import { type AuthUser, useAuth } from "@/lib/auth";
+import { type AuthUser, type TpoApprovalStatus, useAuth } from "@/lib/auth";
+
+interface AdminTpoItem {
+  id: string;
+  user_id: string;
+  full_name: string;
+  official_email: string;
+  institution_name: string;
+  department: string;
+  designation: string;
+  contact_number: string;
+  approval_status: TpoApprovalStatus;
+  is_verified: boolean;
+  is_active: boolean;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+}
 
 interface AnalyticsOverview {
   total_users: number;
   total_students: number;
   verified_students: number;
   total_admins: number;
+  total_tpos?: number;
+  pending_tpo_approvals?: number;
   assessments_submitted: number;
   total_careers: number;
   total_skills: number;
@@ -144,6 +164,18 @@ export function AdminDashboardPage() {
   const [careerDesc, setCareerDesc] = React.useState("");
 
   const [auditFilter, setAuditFilter] = React.useState("");
+  const [inviteFullName, setInviteFullName] = React.useState("");
+  const [inviteEmail, setInviteEmail] = React.useState("");
+  const [inviteInstitution, setInviteInstitution] = React.useState("");
+  const [inviteDepartment, setInviteDepartment] = React.useState("");
+  const [inviteDesignation, setInviteDesignation] = React.useState("");
+  const [inviteContact, setInviteContact] = React.useState("");
+  const [invitePassword, setInvitePassword] = React.useState("");
+
+  const tposQuery = useQuery({
+    queryKey: ["admin-tpos"],
+    queryFn: () => apiRequest<AdminTpoItem[]>("/admin/tpos"),
+  });
 
   const analyticsQuery = useQuery({
     queryKey: ["admin-analytics"],
@@ -196,7 +228,54 @@ export function AdminDashboardPage() {
   const invalidateAdmin = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin-analytics"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-audit-logs"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin-tpos"] });
   };
+
+  const tpoApprovalMutation = useMutation({
+    mutationFn: ({
+      tpoId,
+      approvalStatus,
+      rejectionReason,
+    }: {
+      tpoId: string;
+      approvalStatus: "approved" | "rejected" | "suspended";
+      rejectionReason?: string;
+    }) =>
+      apiRequest<AdminTpoItem>(`/admin/tpos/${tpoId}/approval`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          approval_status: approvalStatus,
+          rejection_reason: rejectionReason ?? null,
+        }),
+      }),
+    onSuccess: () => invalidateAdmin(),
+  });
+
+  const inviteTpoMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<AdminTpoItem>("/admin/tpos/invite", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: inviteFullName.trim(),
+          official_email: inviteEmail.trim(),
+          institution_name: inviteInstitution.trim(),
+          department: inviteDepartment.trim(),
+          designation: inviteDesignation.trim(),
+          contact_number: inviteContact.trim(),
+          temporary_password: invitePassword,
+        }),
+      }),
+    onSuccess: () => {
+      setInviteFullName("");
+      setInviteEmail("");
+      setInviteInstitution("");
+      setInviteDepartment("");
+      setInviteDesignation("");
+      setInviteContact("");
+      setInvitePassword("");
+      invalidateAdmin();
+    },
+  });
 
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: "student" | "admin" }) =>
@@ -297,6 +376,7 @@ export function AdminDashboardPage() {
   const jobSources = jobSourcesQuery.data?.data ?? [];
   const syncLogs = syncLogsQuery.data?.data ?? [];
   const auditLogs = auditLogsQuery.data?.data ?? [];
+  const tpos = tposQuery.data?.data ?? [];
 
   return (
     <AppShell title="Admin Operations Portal" mode="admin">
@@ -306,6 +386,7 @@ export function AdminDashboardPage() {
           onValueChange={setActiveTab}
           items={[
             { id: "overview", label: "Overview Analytics" },
+            { id: "tpos", label: "TPO Approvals", count: tpos.length },
             { id: "users", label: "Users & Students", count: users.length },
             { id: "catalog", label: "Content CRUD", count: careers.length + skills.length },
             { id: "providers", label: "Job Providers", count: jobSources.length },
@@ -841,6 +922,8 @@ export function AdminDashboardPage() {
             >
               <option value="">All Actions</option>
               <option value="user.role_updated">user.role_updated</option>
+              <option value="tpo.approval_updated">tpo.approval_updated</option>
+              <option value="tpo.invited">tpo.invited</option>
               <option value="skill.created">skill.created</option>
               <option value="career.created">career.created</option>
               <option value="resource.created">resource.created</option>
@@ -889,6 +972,207 @@ export function AdminDashboardPage() {
             )}
           </CardContent>
         </Card>
+      ) : null}
+
+      {activeTab === "tpos" ? (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                Institutional TPO Approval Queue
+              </CardTitle>
+              <CardDescription>
+                Verify and approve Training &amp; Placement Officers before they publish campus
+                opportunities
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {tpos.length === 0 ? (
+                <EmptyState
+                  icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
+                  title="No TPO registrations yet"
+                  description="Institutional TPO requests and invited officers will appear here."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Officer</TableHead>
+                      <TableHead>Institution</TableHead>
+                      <TableHead>Email Verified</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {tpos.map((tpo) => (
+                      <TableRow key={tpo.id}>
+                        <TableCell>
+                          <p className="font-medium text-foreground">{tpo.full_name}</p>
+                          <p className="text-xs text-muted-foreground">{tpo.official_email}</p>
+                        </TableCell>
+                        <TableCell>
+                          <p className="font-medium">{tpo.institution_name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {tpo.designation} · {tpo.department}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={tpo.is_verified ? "success" : "secondary"}>
+                            {tpo.is_verified ? "Verified" : "Pending"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              tpo.approval_status === "approved"
+                                ? "success"
+                                : tpo.approval_status === "pending"
+                                  ? "demo"
+                                  : "danger"
+                            }
+                            className="capitalize"
+                          >
+                            {tpo.approval_status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {tpo.approval_status !== "approved" ? (
+                              <Button
+                                size="sm"
+                                variant="accent"
+                                disabled={tpoApprovalMutation.isPending}
+                                onClick={() =>
+                                  tpoApprovalMutation.mutate({
+                                    tpoId: tpo.id,
+                                    approvalStatus: "approved",
+                                  })
+                                }
+                              >
+                                Approve
+                              </Button>
+                            ) : null}
+                            {tpo.approval_status === "pending" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={tpoApprovalMutation.isPending}
+                                onClick={() =>
+                                  tpoApprovalMutation.mutate({
+                                    tpoId: tpo.id,
+                                    approvalStatus: "rejected",
+                                    rejectionReason: "Institutional verification declined by admin",
+                                  })
+                                }
+                              >
+                                Reject
+                              </Button>
+                            ) : null}
+                            {tpo.approval_status === "approved" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={tpoApprovalMutation.isPending}
+                                onClick={() =>
+                                  tpoApprovalMutation.mutate({
+                                    tpoId: tpo.id,
+                                    approvalStatus: "suspended",
+                                    rejectionReason: "Suspended by platform administrator",
+                                  })
+                                }
+                              >
+                                Suspend
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Invite Pre-Approved Institutional TPO</CardTitle>
+              <CardDescription>
+                Create an institutional TPO account directly marked verified and approved
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {inviteTpoMutation.isError ? (
+                <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
+                  {inviteTpoMutation.error instanceof ApiError
+                    ? inviteTpoMutation.error.message
+                    : "Could not invite TPO account."}
+                </p>
+              ) : null}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  inviteTpoMutation.mutate();
+                }}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <Input
+                  placeholder="Officer full name"
+                  value={inviteFullName}
+                  onChange={(e) => setInviteFullName(e.target.value)}
+                  required
+                />
+                <Input
+                  type="email"
+                  placeholder="Official email (e.g., tpo@college.edu)"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder="College / Institution name"
+                  value={inviteInstitution}
+                  onChange={(e) => setInviteInstitution(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder="Department"
+                  value={inviteDepartment}
+                  onChange={(e) => setInviteDepartment(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder="Designation"
+                  value={inviteDesignation}
+                  onChange={(e) => setInviteDesignation(e.target.value)}
+                  required
+                />
+                <Input
+                  placeholder="Contact number (+91 ...)"
+                  value={inviteContact}
+                  onChange={(e) => setInviteContact(e.target.value)}
+                  required
+                />
+                <Input
+                  type="password"
+                  placeholder="Temporary password (min 10 chars, uppercase + digit)"
+                  value={invitePassword}
+                  onChange={(e) => setInvitePassword(e.target.value)}
+                  className="sm:col-span-2"
+                  required
+                />
+                <div className="sm:col-span-2">
+                  <Button type="submit" variant="accent" disabled={inviteTpoMutation.isPending}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {inviteTpoMutation.isPending ? "Creating TPO..." : "Invite & Approve TPO"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
     </AppShell>
   );

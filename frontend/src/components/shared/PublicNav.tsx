@@ -60,7 +60,9 @@ export function PublicNavbar() {
           })}
           {user ? (
             <Link
-              to={user.role === "student" ? "/dashboard" : "/admin"}
+              to={
+                user.role === "student" ? "/dashboard" : user.role === "tpo" ? "/tpo" : "/admin"
+              }
               className="rounded-lg px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
             >
               Workspace
@@ -71,10 +73,19 @@ export function PublicNavbar() {
         <div className="hidden items-center gap-2 md:flex">
           {user ? (
             <Button asChild variant="accent" size="sm">
-              <Link to={user.role === "student" ? "/dashboard" : "/admin"}>Open Dashboard</Link>
+              <Link
+                to={
+                  user.role === "student" ? "/dashboard" : user.role === "tpo" ? "/tpo" : "/admin"
+                }
+              >
+                Open Dashboard
+              </Link>
             </Button>
           ) : (
             <>
+              <Button asChild variant="ghost" size="sm">
+                <Link to="/tpo/login">TPO Portal</Link>
+              </Button>
               <Button asChild variant="ghost" size="sm">
                 <Link to="/login">Sign In</Link>
               </Button>

@@ -2,6 +2,7 @@ import {
   Activity,
   Bot,
   Briefcase,
+  Building2,
   ClipboardCheck,
   Compass,
   FileText,
@@ -24,7 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
-  mode: "student" | "admin";
+  mode: "student" | "tpo" | "admin";
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -45,6 +46,12 @@ const STUDENT_NAV = [
   { label: "System Health", to: "/health", icon: Activity },
 ];
 
+const TPO_NAV = [
+  { label: "TPO Overview", to: "/tpo", icon: Building2 },
+  { label: "Jobs Board", to: "/jobs", icon: Briefcase },
+  { label: "Settings", to: "/settings", icon: Settings },
+];
+
 const ADMIN_NAV = [
   { label: "Admin Overview", to: "/admin", icon: Shield },
   { label: "Careers Catalog", to: "/careers", icon: Compass },
@@ -58,7 +65,8 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
   const location = useLocation();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
-  const navItems = mode === "admin" ? ADMIN_NAV : STUDENT_NAV;
+  const isTpo = user?.role === "tpo";
+  const navItems = mode === "admin" ? ADMIN_NAV : mode === "tpo" ? TPO_NAV : STUDENT_NAV;
 
   const content = (
     <div className="flex h-full flex-col justify-between bg-card px-3 py-5">
@@ -77,7 +85,11 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
                 PathPilot AI
               </span>
               <span className="block text-[11px] font-medium text-muted-foreground">
-                {mode === "admin" ? "Admin Console" : "Student Workspace"}
+                {mode === "admin"
+                  ? "Admin Console"
+                  : mode === "tpo"
+                    ? "TPO Placement Portal"
+                    : "Student Workspace"}
               </span>
             </span>
           </Link>
@@ -131,6 +143,12 @@ export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {
           <Button asChild variant="outline" size="sm" className="w-full">
             <Link to={mode === "admin" ? "/dashboard" : "/admin"} onClick={onCloseMobile}>
               {mode === "admin" ? "Switch to Student View" : "Open Admin Portal"}
+            </Link>
+          </Button>
+        ) : isTpo ? (
+          <Button asChild variant="outline" size="sm" className="w-full">
+            <Link to="/tpo" onClick={onCloseMobile}>
+              TPO Placement Overview
             </Link>
           </Button>
         ) : (

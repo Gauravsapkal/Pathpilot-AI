@@ -22,6 +22,9 @@ import { RoadmapPage } from "@/pages/RoadmapPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SkillGapsPage } from "@/pages/SkillGapsPage";
 import { StudentDashboardPage } from "@/pages/StudentDashboardPage";
+import { TpoDashboardPage } from "@/pages/TpoDashboardPage";
+import { TpoLoginPage } from "@/pages/TpoLoginPage";
+import { TpoRegisterPage } from "@/pages/TpoRegisterPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 
 const queryClient = new QueryClient({
@@ -43,6 +46,8 @@ export function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/tpo/login" element={<TpoLoginPage />} />
+            <Route path="/tpo/register" element={<TpoRegisterPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/careers" element={<CareersPage />} />
@@ -144,6 +149,18 @@ export function App() {
               element={
                 <RequireAuth>
                   <SettingsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/tpo"
+              element={
+                <RequireAuth>
+                  <RequireVerified>
+                    <RequireRole allowedRoles={["tpo"]}>
+                      <TpoDashboardPage />
+                    </RequireRole>
+                  </RequireVerified>
                 </RequireAuth>
               }
             />

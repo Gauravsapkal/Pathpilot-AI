@@ -31,6 +31,9 @@ def _ensure_utc(dt: datetime) -> datetime:
 
 
 def to_user_public(user: User) -> UserPublic:
+    tpo_status: str | None = None
+    if user.role == "tpo" and user.tpo_profile is not None:
+        tpo_status = user.tpo_profile.approval_status
     return UserPublic(
         id=user.id,
         email=user.email,
@@ -38,6 +41,7 @@ def to_user_public(user: User) -> UserPublic:
         is_verified=user.is_verified,
         is_active=user.is_active,
         ai_data_consent=user.ai_data_consent,
+        tpo_approval_status=tpo_status,  # type: ignore[arg-type]
         created_at=user.created_at,
         last_login_at=user.last_login_at,
     )

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 
 interface HeaderProps {
   title: string;
-  mode: "student" | "admin";
+  mode: "student" | "tpo" | "admin";
   onOpenMobileMenu: () => void;
 }
 

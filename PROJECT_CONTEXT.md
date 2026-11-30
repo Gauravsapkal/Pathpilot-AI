@@ -2,8 +2,8 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Phase 11 — Production Hardening, Full Testing and Deployment (Complete)  
-> **Last Updated:** 2026-11-29
+> **Current Phase:** Upgrade Phase B — TPO Role, Authentication & Authorization (Complete — Awaiting Approval for Phase C)  
+> **Last Updated:** 2026-11-30
 
 ---
 
@@ -21,8 +21,9 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 | Role | Code | Description | Access Boundaries |
 | :--- | :--- | :--- | :--- |
-| **Student** | `student` | Primary learner/job-seeker (age 13+, email-verified). | Owns profile, assessments, recommendations, roadmaps, saved jobs, applications, resume analyses, AI chat, and portfolio. Zero access to admin APIs or other students' data. |
-| **Administrator** | `admin` | Platform operator/content curator (created only via CLI/seed or Super Admin). | Manages careers, skills, assessment bank, resources, projects, job providers, sync triggers, and platform analytics. Cannot manage Super Admins or delete audit logs. |
+| **Student** | `student` | Primary learner/job-seeker (age 13+, email-verified). | Owns profile, assessments, recommendations, roadmaps, saved jobs, applications, resume analyses, AI chat, and portfolio. Zero access to TPO or admin APIs or other students' data. |
+| **Training & Placement Officer** | `tpo` | College/institution placement coordinator (`/tpo/register` + admin approval or admin invitation). | Manages own institutional profile and campus placement opportunities once approved by an Admin. Zero access to admin APIs or other TPOs' opportunities. |
+| **Administrator** | `admin` | Platform operator/content curator (created only via CLI/seed or Super Admin). | Manages careers, skills, assessment bank, resources, projects, job providers, sync triggers, TPO approvals/invitations, and platform analytics. Cannot manage Super Admins or delete audit logs. |
 | **Super Administrator** | `super_admin` | Root platform governance role. | Full administrative permissions including user role management (`student` <-> `admin`), admin account provisioning/deactivation, and system-level configuration. |
 
 > **Rule:** Public registration creates `student` accounts only. Administrative roles are never exposed on public signup endpoints.
@@ -84,7 +85,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Phase 11 Production Hardening, Testing & Deployment (production secret safety guard, full HTTP security headers, sanitized 500 error envelope, Vite vendor bundle splitting, Nginx/Vercel production deployment configs, automated `pg_dump`/`pg_restore` verification runbooks, GitHub Actions CI workflow, and updated deployment/operations docs) is complete and verified across Phases 0–11.
+- **Current State:** Upgrade Phase B (TPO Role, Authentication, Institutional Profile, RBAC Isolation & Admin TPO Approval/Invite Workflow) is complete and verified via Pytest (`36/36`), Ruff, Mypy (`95` files), ESLint, TypeScript, Vite production build, and Playwright Chromium route checks.
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).

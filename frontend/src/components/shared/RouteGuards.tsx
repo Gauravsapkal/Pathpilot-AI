@@ -85,7 +85,17 @@ export function RequireRole({
           </CardHeader>
           <CardContent>
             <Button asChild variant="default">
-              <Link to="/dashboard">Return to Student Dashboard</Link>
+              <Link
+                to={
+                  user?.role === "tpo"
+                    ? "/tpo"
+                    : user?.role === "admin" || user?.role === "super_admin"
+                      ? "/admin"
+                      : "/dashboard"
+                }
+              >
+                Return to Workspace
+              </Link>
             </Button>
           </CardContent>
         </Card>

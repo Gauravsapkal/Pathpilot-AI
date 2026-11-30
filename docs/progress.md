@@ -98,4 +98,40 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 ```
 
 ### 8. Next Action
-- **All 11 Phases (Phases 0–11) of PathPilot AI are complete, verified, and ready for production deployment.**
+- **Phases 0–11 MVP Baseline Complete.**
+
+---
+
+## Upgrade Phase A & B — Inspection, TPO Role, Authentication & Admin Approval
+**Status:** Complete (Awaiting User Approval for Phase C — TPO Dashboard & Opportunity Management)  
+**Date:** 2026-11-30
+
+### 1. Files Created / Modified
+- **Database Model & Migration:**
+  - [tpo.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/tpo.py) (`TPOProfile`), linked in [auth.py (model)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/auth.py) and exported in [models/__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/models/__init__.py)
+  - [0010_phase_b_tpo_auth.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/alembic/versions/0010_phase_b_tpo_auth.py)
+- **Backend Schemas, RBAC, Services, Routes & Tests:**
+  - [auth.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/auth.py), [tpo.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/tpo.py), [admin.py (schema)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/schemas/admin.py)
+  - [deps.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/core/deps.py) (`get_current_tpo_profile`, `require_approved_tpo`)
+  - [auth_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/auth_service.py), [tpo_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/tpo_service.py), [admin_service.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/admin_service.py)
+  - [tpo.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/tpo.py), [admin.py (router)](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/admin.py), [api/v1/__init__.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/api/v1/__init__.py)
+  - [test_tpo_auth.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/tests/test_tpo_auth.py)
+- **Frontend TPO Auth, Admin Approval UI & Tests:**
+  - [auth.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/auth.tsx), [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx)
+  - [AppShell.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/AppShell.tsx), [Header.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Header.tsx), [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx), [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx), [RouteGuards.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/RouteGuards.tsx)
+  - [LoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/LoginPage.tsx), [RegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/RegisterPage.tsx), [TpoLoginPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoLoginPage.tsx), [TpoRegisterPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoRegisterPage.tsx), [TpoDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/TpoDashboardPage.tsx), [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx)
+  - [phase-b-tpo-auth.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-b-tpo-auth.spec.ts)
+
+### 2. Database Changes
+- Added Alembic migration `0010_phase_b_tpo_auth` creating `tpo_profiles` (`user_id` unique FK -> `users.id`, `official_email`, `institution_name`, `department`, `designation`, `contact_number`, `approval_status`, `approved_by_user_id`, `approved_at`, `rejection_reason` + 4 indexes). Verified Postgres DDL via `alembic upgrade 0009_phase10_audit_logs:0010_phase_b_tpo_auth --sql`.
+
+### 3. Tests Executed & Results
+- `ruff check .` (backend): **Passed** (`0` errors).
+- `mypy app` (backend): **Passed** (`95` source files, `0` errors).
+- `pytest -v` (backend): **Passed (`36/36` in `39.97s`)**, including `test_tpo_auth.py`.
+- `npm run lint`, `npm run typecheck`, `npm run build` (frontend): **Passed** (`0` errors, `2107` modules).
+- Playwright UI preview smoke check (`/tpo/login`, `/tpo/register`, `/tpo` redirect, desktop `1280x800` & mobile `375x812`): **Passed**.
+- *Note:* Full Docker Compose stack E2E ([phase-b-tpo-auth.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-b-tpo-auth.spec.ts)) and live PostgreSQL `alembic upgrade head` remain pending until Docker Desktop is running.
+
+### 4. Next Action
+- **Awaiting user approval to start Phase C — TPO Dashboard and Opportunity Management.**

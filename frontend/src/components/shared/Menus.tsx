@@ -131,7 +131,7 @@ export function NotificationMenu() {
   );
 }
 
-export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }) {
+export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "admin" }) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const { user, logout } = useAuth();
@@ -165,6 +165,7 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
   const initials = displayEmail.slice(0, 2).toUpperCase();
   const roleLabel = user ? user.role.replace("_", " ") : mode;
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
+  const isTpo = user?.role === "tpo";
 
   return (
     <div className="relative" ref={containerRef}>
@@ -202,24 +203,41 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "admin" }
           <div className="py-1">
             {user ? (
               <>
-                <Link
-                  to="/dashboard"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-                >
-                  <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  Student Dashboard
-                </Link>
-                <Link
-                  to="/profile"
-                  role="menuitem"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-                >
-                  <UserCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  My Profile
-                </Link>
+                {isTpo ? (
+                  <Link
+                    to="/tpo"
+                    role="menuitem"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                  >
+                    <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    TPO Placement Portal
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      to="/dashboard"
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                    >
+                      <LayoutDashboard
+                        className="h-4 w-4 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      Student Dashboard
+                    </Link>
+                    <Link
+                      to="/profile"
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                    >
+                      <UserCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      My Profile
+                    </Link>
+                  </>
+                )}
                 {isAdmin ? (
                   <Link
                     to="/admin"
