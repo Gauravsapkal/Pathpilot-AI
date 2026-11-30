@@ -12,10 +12,12 @@ from app.schemas.profile import (
     CareerPreferences,
     ExperienceEntry,
     ProjectEntry,
+    ResumeAutofillApplyRequest,
     SkillItemOutput,
     StudentProfilePayload,
     StudentProfileUpdate,
 )
+from app.services.admin_service import record_audit_log
 
 
 def _slugify(name: str) -> str:
@@ -190,3 +192,170 @@ def get_profile_for_actor(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
     profile = get_or_create_profile(db, target_user)
     return profile, target_user.email
+
+
+def apply_resume_autofill(
+    db: Session,
+    user: User,
+    payload: ResumeAutofillApplyRequest,
+    *,
+    client_ip: str | None = None,
+) -> StudentProfile:
+    """Safely merge or selectively apply user-confirmed resume autofill fields."""
+    profile = get_or_create_profile(db, user)
+    updated_sections: list[str] = []
+    replace_mode = payload.merge_mode == "replace"
+    default_email_prefix = user.email.split("@")[0]
+
+    if payload.apply_basic_info:
+        if payload.full_name and (
+            replace_mode or not profile.full_name or profile.full_name == default_email_prefix
+        ):
+            profile.full_name = payload.full_name.strip()
+            updated_sections.append("full_name")
+        if payload.location and (replace_mode or not profile.location):
+            profile.location = payload.location.strip()
+            updated_sections.append("location")
+        if payload.interests:
+            if replace_mode:
+                profile.interests = [i.strip() for i in payload.interests if i.strip()][:25]
+            else:
+                existing_int = list(profile.interests or [])
+                seen_int = {i.lower() for i in existing_int}
+                for item in payload.interests:
+                    clean = item.strip()
+                    if clean and clean.lower() not in seen_int:
+                        existing_int.append(clean)
+                        seen_int.add(clean.lower())
+                profile.interests = existing_int[:25]
+            updated_sections.append("interests")
+        if payload.target_roles:
+            prefs = dict(profile.career_preferences or {})
+            if replace_mode:
+                prefs["target_roles"] = [r.strip() for r in payload.target_roles if r.strip()][:10]
+            else:
+                existing_roles = list(prefs.get("target_roles") or [])
+                seen_roles = {str(r).lower() for r in existing_roles}
+                for role in payload.target_roles:
+                    clean = role.strip()
+                    if clean and clean.lower() not in seen_roles:
+                        existing_roles.append(clean)
+                        seen_roles.add(clean.lower())
+                prefs["target_roles"] = existing_roles[:10]
+            profile.career_preferences = prefs
+            updated_sections.append("target_roles")
+
+    if payload.apply_education:
+        if payload.education_level and (replace_mode or not profile.education_level):
+            profile.education_level = payload.education_level
+            updated_sections.append("education_level")
+        if payload.institution and (replace_mode or not profile.institution):
+            profile.institution = payload.institution.strip()
+            updated_sections.append("institution")
+        if payload.branch and (replace_mode or not profile.branch):
+            profile.branch = payload.branch.strip()
+            updated_sections.append("branch")
+        if payload.graduation_year is not None and (
+            replace_mode or profile.graduation_year is None
+        ):
+            profile.graduation_year = payload.graduation_year
+            updated_sections.append("graduation_year")
+
+    if payload.apply_projects and payload.projects:
+        if replace_mode:
+            profile.projects = [p.model_dump() for p in payload.projects[:20]]
+        else:
+            existing_proj = list(profile.projects or [])
+            seen_titles = {str(p.get("title", "")).strip().lower() for p in existing_proj}
+            for proj in payload.projects:
+                if proj.title.strip().lower() not in seen_titles:
+                    existing_proj.append(proj.model_dump())
+                    seen_titles.add(proj.title.strip().lower())
+            profile.projects = existing_proj[:20]
+        updated_sections.append("projects")
+
+    if payload.apply_experience and payload.experience:
+        if replace_mode:
+            profile.experience = [e.model_dump() for e in payload.experience[:20]]
+        else:
+            existing_exp = list(profile.experience or [])
+            seen_exp = {
+                (
+                    str(e.get("role", "")).strip().lower(),
+                    str(e.get("organization", "")).strip().lower(),
+                )
+                for e in existing_exp
+            }
+            for exp in payload.experience:
+                key = (exp.role.strip().lower(), exp.organization.strip().lower())
+                if key not in seen_exp:
+                    existing_exp.append(exp.model_dump())
+                    seen_exp.add(key)
+            profile.experience = existing_exp[:20]
+        updated_sections.append("experience")
+
+    seen_slugs = {
+        link.skill.slug: link.proficiency
+        for link in profile.skills
+        if link.skill is not None
+    }
+    if payload.apply_skills and payload.skills:
+        if replace_mode:
+            profile.skills.clear()
+            db.flush()
+            current_slugs: set[str] = set()
+        else:
+            current_slugs = set(seen_slugs.keys())
+
+        for skill_input in payload.skills:
+            clean_name = skill_input.name.strip()
+            if not clean_name:
+                continue
+            slug = _slugify(clean_name)
+            if slug in current_slugs:
+                continue
+            current_slugs.add(slug)
+
+            skill = db.scalar(select(Skill).where(Skill.slug == slug))
+            if skill is None:
+                skill = Skill(slug=slug, name=clean_name, category="technical", aliases=[])
+                db.add(skill)
+                db.flush()
+
+            prev_prof = seen_slugs.get(slug)
+            if prev_prof != skill_input.proficiency:
+                db.add(
+                    SkillProgressLog(
+                        user_id=user.id,
+                        skill_id=skill.id,
+                        previous_proficiency=prev_prof,
+                        new_proficiency=skill_input.proficiency,
+                    )
+                )
+            profile.skills.append(
+                StudentSkill(
+                    skill_id=skill.id,
+                    proficiency=skill_input.proficiency,
+                    years_experience=skill_input.years_experience,
+                )
+            )
+        updated_sections.append("skills")
+
+    skill_count = len(profile.skills)
+    profile.completion_pct = calculate_completion_pct(profile, skill_count=skill_count)
+
+    record_audit_log(
+        db,
+        actor=user,
+        action="profile.resume_autofill_applied",
+        resource_type="student_profile",
+        resource_id=str(profile.id),
+        changes={
+            "merge_mode": payload.merge_mode,
+            "sections_updated": updated_sections,
+            "source_file_name": payload.source_file_name,
+        },
+        client_ip=client_ip,
+    )
+    db.commit()
+    return get_or_create_profile(db, user)

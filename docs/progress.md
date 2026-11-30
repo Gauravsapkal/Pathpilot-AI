@@ -206,7 +206,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 
 ### Upgrade Phase F — Complete Glassmorphic UI/UX Redesign & Light/Dark Theme
 
-**Status:** Complete (Awaiting User Approval for Phase G — Resume Upload & Automatic Profile Autofill)
+**Status:** Complete (Superseded by Phase G below)
 
 #### Key Deliverables
 
@@ -220,4 +220,26 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - **Verification Results:**
   - `npm run lint`, `npm run typecheck`, `npm run build` (`tsc -b && vite build`): exited `0`.
   - Playwright Chromium light/dark desktop (`1280x800`) + mobile (`390x844`) verification: `PLAYWRIGHT_PHASE_F_UI_OK` (`0` runtime/console errors).
-- **Awaiting user approval to start Phase G — Resume Upload and Automatic Profile Autofill.**
+- **Completed Phase G — Resume Upload & Automatic Profile Autofill.**
+
+---
+
+### Upgrade Phase G — Resume Upload & Automatic Profile Autofill
+
+**Status:** Complete (Awaiting User Approval for Final Phase H — Security, QA & Full Regression Verification)
+
+#### Key Deliverables
+
+- **Database & Migration (`0013_phase_g_resume_autofill`):**
+  - Extended `resume_analyses` (`ResumeAnalysis`) with `autofill_data` JSONB column (`0013_phase_g_resume_autofill.py`, Postgres DDL verified via `alembic upgrade ... --sql`).
+- **Backend PDF/DOCX Parser, Autofill Preview & Safe Merge:**
+  - Created [resume_autofill_parser.py](file:///e:/GitHub%20Projects/PathpailotAi/backend/app/services/resume_autofill_parser.py) supporting both `.pdf` (PyMuPDF text check + encrypted/page guards) and `.docx` (bounded ZIP/XML extraction), extracting `full_name`, `detected_email`, `phone`, `education_level`, `institution`, `branch`, `graduation_year`, `location`, `skills`, `projects`, `experience`, and `target_roles`.
+  - Extended `POST /api/v1/resumes/analyze` (`resume_service.py`) to accept `.pdf`/`.docx` and persist `autofill_preview` cleanly.
+  - Added `POST /api/v1/profiles/me/autofill-preview` (extracts structured fields and compares against current `StudentProfile` without mutating DB; enforces ownership across students) and `POST /api/v1/profiles/me/autofill-apply` (`profile_service.apply_resume_autofill`) supporting selective section toggles, safe non-destructive `merge` mode (preserving existing non-empty fields & deduplicating skills/projects/experience), `replace` mode, `SkillProgressLog`, recalculated `completion_pct`, and immutable `AuditLog` (`profile.resume_autofill_applied`).
+- **Frontend Resume & Profile Autofill UI:**
+  - Created reusable [ResumeAutofillModal.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/profile/ResumeAutofillModal.tsx) with `.pdf`/`.docx` upload, editable preview fields, section toggles, and Safe Merge vs Replace mode selector.
+  - Wired `"Autofill from Resume"` into [ProfilePage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ProfilePage.tsx) and `.docx` upload + `"Review & Autofill Profile"` into [ResumePage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/ResumePage.tsx).
+- **Verification Results:**
+  - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 102 source files), `pytest -v` (`39 passed`), `alembic upgrade ... --sql` (exit 0).
+  - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium smoke check (`PLAYWRIGHT_PHASE_G_UI_OK`, `0` console/page errors), plus added [phase-g-resume-autofill.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-g-resume-autofill.spec.ts).
+- **Awaiting user approval for final QA, cross-role regression audit, and Git push/deployment sync.**

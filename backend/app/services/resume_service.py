@@ -3,7 +3,6 @@ import uuid
 from functools import lru_cache
 from pathlib import Path
 
-import pymupdf
 import spacy
 from fastapi import HTTPException, status
 from spacy.matcher import PhraseMatcher
@@ -18,7 +17,10 @@ from app.models.auth import User
 from app.models.career import Career, CareerSkill
 from app.models.profile import Skill
 from app.schemas.ai import ResumeAnalysisRead
+from app.schemas.profile import ResumeAutofillData, ResumeAutofillPreviewData
+from app.services import profile_service
 from app.services.career_seed import ensure_default_careers
+from app.services.resume_autofill_parser import extract_resume_text, parse_autofill_from_text
 
 _EDU_LINE_RE = re.compile(
     r"\b(b\.?tech|b\.?e\.?|b\.?sc|m\.?tech|m\.?sc|bca|mca|diploma|bachelor|master|"
@@ -128,11 +130,16 @@ def _resolve_target_career(db: Session, identifier: str | None) -> Career | None
 
 def _serialize_analysis(row: ResumeAnalysis) -> ResumeAnalysisRead:
     if row.pdf_retained and row.storage_key:
-        retention_notice = "PDF archived securely in private storage per your explicit opt-in."
+        retention_notice = "File archived securely in private storage per your explicit opt-in."
     else:
         retention_notice = (
-            "Ephemeral processing complete: raw PDF was analyzed in memory and discarded."
+            "Ephemeral processing complete: uploaded resume was analyzed in memory and discarded."
         )
+    autofill_obj = (
+        ResumeAutofillData.model_validate(row.autofill_data)
+        if row.autofill_data
+        else None
+    )
     return ResumeAnalysisRead(
         id=row.id,
         file_name=row.file_name,
@@ -146,6 +153,7 @@ def _serialize_analysis(row: ResumeAnalysis) -> ResumeAnalysisRead:
         keyword_overlap_pct=row.keyword_overlap_pct,
         pdf_retained=row.pdf_retained,
         retention_notice=retention_notice,
+        autofill_preview=autofill_obj,
         created_at=row.created_at,
     )
 
@@ -160,24 +168,9 @@ def analyze_resume_pdf(
     retain_pdf: bool = False,
     storage: PrivateObjectStorage | None = None,
 ) -> ResumeAnalysisRead:
-    """Validate and extract resume text ephemerally via PyMuPDF + spaCy."""
+    """Validate and extract resume text ephemerally from PDF or DOCX via PyMuPDF/XML + spaCy."""
     settings = get_settings()
     safe_filename = Path(filename or "resume.pdf").name[:200] or "resume.pdf"
-
-    if not file_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded PDF file is empty"
-        )
-    if len(file_bytes) > settings.resume_max_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="Resume PDF exceeds maximum 5 MB upload limit",
-        )
-    if not file_bytes.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file signature: only valid PDF files are accepted",
-        )
 
     if retain_pdf and not user.ai_data_consent:
         raise HTTPException(
@@ -185,37 +178,12 @@ def analyze_resume_pdf(
             detail="Enable AI & Data Consent in Settings before opting into PDF retention",
         )
 
-    try:
-        with pymupdf.open(stream=file_bytes, filetype="pdf") as doc:
-            if doc.is_encrypted:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Password-protected or encrypted PDFs are not supported",
-                )
-            if len(doc) == 0 or len(doc) > settings.resume_max_pages:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=(
-                        f"Resume PDF must contain between 1 and {settings.resume_max_pages} pages"
-                    ),
-                )
-            extracted_text = "\n".join(page.get_text("text") for page in doc).strip()
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Could not parse PDF content; ensure the file is a valid uncorrupted PDF",
-        ) from exc
-
-    if len(extracted_text) < 20:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "No selectable text was found in this PDF. Upload a text-based PDF resume "
-                "rather than a flat scanned image."
-            ),
-        )
+    extracted_text, file_type = extract_resume_text(
+        file_bytes,
+        safe_filename,
+        max_bytes=settings.resume_max_bytes,
+        max_pages=settings.resume_max_pages,
+    )
 
     ensure_default_careers(db)
     target_career = _resolve_target_career(db, target_career_identifier)
@@ -223,6 +191,13 @@ def analyze_resume_pdf(
 
     extracted_skills = _extract_skills_with_spacy(extracted_text, known_skills)
     extracted_education, extracted_projects = _extract_education_and_projects(extracted_text)
+    autofill_payload = parse_autofill_from_text(
+        extracted_text,
+        known_skills=known_skills,
+        extract_skills_fn=_extract_skills_with_spacy,
+        filename=safe_filename,
+        file_type=file_type,
+    )
 
     extracted_lower = {s.lower() for s in extracted_skills}
     missing_keywords: list[str] = []
@@ -286,6 +261,7 @@ def analyze_resume_pdf(
         suggestions=suggestions,
         keyword_overlap_pct=overlap_pct,
         pdf_retained=pdf_retained,
+        autofill_data=autofill_payload.model_dump(),
     )
     db.add(row)
     db.commit()
@@ -335,3 +311,84 @@ def delete_resume_analysis(
 
     db.delete(row)
     db.commit()
+
+
+def preview_resume_autofill(
+    db: Session,
+    user: User,
+    *,
+    file_bytes: bytes | None = None,
+    filename: str | None = None,
+    analysis_id: uuid.UUID | None = None,
+) -> ResumeAutofillPreviewData:
+    """Extract structured profile candidates from PDF/DOCX or saved analysis without mutating DB."""
+    if analysis_id is not None:
+        row = db.get(ResumeAnalysis, analysis_id)
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Resume analysis not found"
+            )
+        if row.user_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to access this resume analysis",
+            )
+        extracted = (
+            ResumeAutofillData.model_validate(row.autofill_data)
+            if row.autofill_data
+            else ResumeAutofillData(source_file_name=row.file_name)
+        )
+    elif file_bytes is not None:
+        settings = get_settings()
+        safe_name = Path(filename or "resume.pdf").name[:200] or "resume.pdf"
+        text, file_type = extract_resume_text(
+            file_bytes,
+            safe_name,
+            max_bytes=settings.resume_max_bytes,
+            max_pages=settings.resume_max_pages,
+        )
+        ensure_default_careers(db)
+        known_skills = list(db.scalars(select(Skill.name)).all())
+        extracted = parse_autofill_from_text(
+            text,
+            known_skills=known_skills,
+            extract_skills_fn=_extract_skills_with_spacy,
+            filename=safe_name,
+            file_type=file_type,
+        )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide either a PDF/DOCX resume upload or a saved analysis_id",
+        )
+
+    profile = profile_service.get_or_create_profile(db, user)
+    existing_non_empty: list[str] = []
+    will_update: list[str] = []
+
+    has_custom_name = bool(profile.full_name and profile.full_name != user.email.split("@")[0])
+    field_checks: list[tuple[str, bool, bool]] = [
+        ("full_name", bool(extracted.full_name), has_custom_name),
+        ("institution", bool(extracted.institution), bool(profile.institution)),
+        ("branch", bool(extracted.branch), bool(profile.branch)),
+        (
+            "graduation_year",
+            extracted.graduation_year is not None,
+            profile.graduation_year is not None,
+        ),
+        ("location", bool(extracted.location), bool(profile.location)),
+        ("skills", bool(extracted.skills), bool(profile.skills)),
+        ("projects", bool(extracted.projects), bool(profile.projects)),
+        ("experience", bool(extracted.experience), bool(profile.experience)),
+    ]
+    for name, has_new, has_existing in field_checks:
+        if has_existing:
+            existing_non_empty.append(name)
+        if has_new:
+            will_update.append(name)
+
+    return ResumeAutofillPreviewData(
+        extracted=extracted,
+        will_update_fields=will_update,
+        existing_non_empty_fields=existing_non_empty,
+    )

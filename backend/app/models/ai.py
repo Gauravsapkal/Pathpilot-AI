@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
     JSON,
@@ -102,6 +103,9 @@ class ResumeAnalysis(Base):
     suggestions: Mapped[list[str]] = mapped_column(JSONVariant, nullable=False, default=list)
     keyword_overlap_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     pdf_retained: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    autofill_data: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant, nullable=False, default=dict
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

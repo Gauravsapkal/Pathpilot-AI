@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Plus, Save, Trash2 } from "lucide-react";
+import { CheckCircle2, FileUp, Plus, Save, Trash2 } from "lucide-react";
 import * as React from "react";
 
+import { ResumeAutofillModal } from "@/components/profile/ResumeAutofillModal";
 import { AppShell } from "@/components/shared/AppShell";
 import { ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
@@ -76,6 +77,8 @@ export function ProfilePage() {
   >([]);
   const [newProjectTitle, setNewProjectTitle] = React.useState("");
   const [savedBanner, setSavedBanner] = React.useState(false);
+  const [autofillOpen, setAutofillOpen] = React.useState(false);
+  const [autofillAppliedBanner, setAutofillAppliedBanner] = React.useState(false);
 
   React.useEffect(() => {
     const p = profileQuery.data?.data;
@@ -176,7 +179,7 @@ export function ProfilePage() {
 
   return (
     <AppShell title="My Student Profile" mode="student">
-      <Card className="border-indigo-100">
+      <Card className="border-indigo-100 dark:border-cyan-400/20">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="font-display text-xl">Profile Completion</CardTitle>
@@ -184,14 +187,30 @@ export function ProfilePage() {
               Your profile stays private by default and powers personalized recommendations.
             </CardDescription>
           </div>
-          <Badge variant="default" className="w-fit text-sm">
-            {profile.completion_pct}% Complete
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setAutofillOpen(true)}>
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+              Autofill from Resume
+            </Button>
+            <Badge variant="default" className="w-fit text-sm">
+              {profile.completion_pct}% Complete
+            </Badge>
+          </div>
         </CardHeader>
         <CardContent>
           <Progress value={profile.completion_pct} label="Profile completion percentage" />
         </CardContent>
       </Card>
+
+      {autofillAppliedBanner ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50/80 px-4 py-3 text-sm text-cyan-950 dark:border-cyan-400/30 dark:bg-cyan-500/10 dark:text-cyan-100"
+        >
+          <CheckCircle2 className="h-4 w-4 text-cyan-700 dark:text-cyan-300" aria-hidden="true" />
+          Resume fields merged safely into your profile ({profile.completion_pct}% complete).
+        </div>
+      ) : null}
 
       {savedBanner ? (
         <div
@@ -429,6 +448,18 @@ export function ProfilePage() {
           </CardContent>
         </Card>
       </form>
+
+      <ResumeAutofillModal
+        open={autofillOpen}
+        onClose={() => setAutofillOpen(false)}
+        onApplied={(updated) => {
+          queryClient.setQueryData(["student-profile-me"], (prev: { data: StudentProfileData; meta: { request_id: string } } | undefined) => ({
+            data: updated,
+            meta: prev?.meta ?? { request_id: "-" },
+          }));
+          setAutofillAppliedBanner(true);
+        }}
+      />
     </AppShell>
   );
 }

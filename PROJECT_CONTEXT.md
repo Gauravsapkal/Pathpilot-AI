@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Upgrade Phase F — Glassmorphic UI/UX Redesign & Light/Dark Theme (Complete — Awaiting Approval for Phase G)  
+> **Current Phase:** Upgrade Phase G — Resume Upload & Automatic Profile Autofill (Complete — Final QA & Hardening Remaining)  
 > **Last Updated:** 2026-12-01
 
 ---
@@ -85,7 +85,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Upgrade Phase F (Premium Glassmorphic SaaS Visual Identity with Deep Navy, Soft Blue, Cyan & Subtle Violet Palette, Light/Dark Theme Toggle & Tokens, Translucent Frosted Surfaces, Glass Navigation & Cards Across All Portals, Dark-Ready Recharts, Smooth Transitions & Accessible Focus States) is complete and verified via ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium desktop+mobile light/dark verification (`PLAYWRIGHT_PHASE_F_UI_OK`).
+- **Current State:** Upgrade Phase G (PDF & DOCX Resume Parsing via PyMuPDF/XML + spaCy, Structured Profile Autofill Preview/Diff, Non-Destructive Safe Merge vs Replace Modes, Immutable Autofill Audit Logs, and Interactive Preview Modal in Profile & Resume Analyser) is complete and verified via Pytest (`39/39`), Ruff, Mypy (`102` files), Alembic SQL DDL (`0013_phase_g_resume_autofill`), ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium verification (`PLAYWRIGHT_PHASE_G_UI_OK`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).

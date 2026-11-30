@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.schemas.health import MetaInfo
+from app.schemas.profile import ResumeAutofillData
 
 
 class ConversationCreateRequest(BaseModel):
@@ -87,6 +88,7 @@ class ResumeAnalysisRead(BaseModel):
     keyword_overlap_pct: int = Field(ge=0, le=100)
     pdf_retained: bool
     retention_notice: str
+    autofill_preview: ResumeAutofillData | None = None
     methodology_note: str = (
         "Calculated from PyMuPDF text extraction and canonical skill/section keyword overlap — "
         "this is a transparent skill checklist, not an employer ATS score."

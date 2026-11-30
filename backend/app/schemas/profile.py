@@ -79,3 +79,53 @@ class StudentProfilePayload(BaseModel):
 class StudentProfileResponse(BaseModel):
     data: StudentProfilePayload
     meta: MetaInfo
+
+
+class ResumeAutofillData(BaseModel):
+    full_name: str | None = Field(default=None, max_length=150)
+    detected_email: str | None = Field(default=None, max_length=180)
+    phone: str | None = Field(default=None, max_length=40)
+    education_level: EducationLevel | None = None
+    institution: str | None = Field(default=None, max_length=200)
+    branch: str | None = Field(default=None, max_length=120)
+    graduation_year: int | None = Field(default=None, ge=2000, le=2040)
+    location: str | None = Field(default=None, max_length=150)
+    skills: list[SkillItemInput] = Field(default_factory=list, max_length=40)
+    interests: list[str] = Field(default_factory=list, max_length=20)
+    projects: list[ProjectEntry] = Field(default_factory=list, max_length=15)
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=15)
+    target_roles: list[str] = Field(default_factory=list, max_length=10)
+    source_file_name: str | None = Field(default=None, max_length=255)
+    source_file_type: Literal["pdf", "docx"] | None = None
+
+
+class ResumeAutofillPreviewData(BaseModel):
+    extracted: ResumeAutofillData
+    will_update_fields: list[str] = Field(default_factory=list)
+    existing_non_empty_fields: list[str] = Field(default_factory=list)
+
+
+class ResumeAutofillPreviewResponse(BaseModel):
+    data: ResumeAutofillPreviewData
+    meta: MetaInfo
+
+
+class ResumeAutofillApplyRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
+    education_level: EducationLevel | None = None
+    institution: str | None = Field(default=None, max_length=200)
+    branch: str | None = Field(default=None, max_length=120)
+    graduation_year: int | None = Field(default=None, ge=2000, le=2040)
+    location: str | None = Field(default=None, max_length=150)
+    skills: list[SkillItemInput] = Field(default_factory=list, max_length=40)
+    interests: list[str] = Field(default_factory=list, max_length=20)
+    projects: list[ProjectEntry] = Field(default_factory=list, max_length=15)
+    experience: list[ExperienceEntry] = Field(default_factory=list, max_length=15)
+    target_roles: list[str] = Field(default_factory=list, max_length=10)
+    apply_basic_info: bool = True
+    apply_education: bool = True
+    apply_skills: bool = True
+    apply_projects: bool = True
+    apply_experience: bool = True
+    merge_mode: Literal["merge", "replace"] = "merge"
+    source_file_name: str | None = Field(default=None, max_length=255)

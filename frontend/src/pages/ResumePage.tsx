@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileText, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, FileText, ShieldCheck, Sparkles, Trash2, UploadCloud } from "lucide-react";
 import * as React from "react";
 
+import {
+  type ResumeAutofillData,
+  ResumeAutofillModal,
+} from "@/components/profile/ResumeAutofillModal";
 import { AppShell } from "@/components/shared/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +32,7 @@ interface ResumeAnalysisItem {
   keyword_overlap_pct: number;
   pdf_retained: boolean;
   retention_notice: string;
+  autofill_preview?: ResumeAutofillData | null;
   methodology_note: string;
   created_at: string;
 }
@@ -41,6 +46,8 @@ export function ResumePage() {
   const [retainPdf, setRetainPdf] = React.useState(false);
   const [clientError, setClientError] = React.useState<string | null>(null);
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [autofillOpen, setAutofillOpen] = React.useState(false);
+  const [autofillBanner, setAutofillBanner] = React.useState<string | null>(null);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -97,8 +104,14 @@ export function ResumePage() {
       setSelectedFile(null);
       return;
     }
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".pdf") && !lower.endsWith(".docx")) {
+      setClientError("Only PDF (.pdf) or Word (.docx) resume files are supported.");
+      setSelectedFile(null);
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
-      setClientError("Selected PDF exceeds the 5 MB limit.");
+      setClientError("Selected resume exceeds the 5 MB limit.");
       setSelectedFile(null);
       return;
     }
@@ -139,13 +152,13 @@ export function ResumePage() {
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="resume-file">Resume PDF (max 5 MB)</Label>
+                <Label htmlFor="resume-file">Resume File (.pdf or .docx, max 5 MB)</Label>
                 <input
                   id="resume-file"
                   type="file"
-                  accept="application/pdf,.pdf"
+                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={handleFileChange}
-                  className="block w-full rounded-xl border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+                  className="block w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
                 />
               </div>
 
@@ -268,18 +281,37 @@ export function ResumePage() {
                         : "General skill extraction"}
                     </CardDescription>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={displayed.pdf_retained ? "purple" : "success"}>
                       {displayed.pdf_retained ? "Privately Retained" : "Ephemeral (Discarded)"}
                     </Badge>
                     <Badge variant="default">
                       {displayed.keyword_overlap_pct}% Keyword Coverage
                     </Badge>
+                    {displayed.autofill_preview ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="accent"
+                        onClick={() => {
+                          setAutofillBanner(null);
+                          setAutofillOpen(true);
+                        }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        Review &amp; Autofill Profile
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </CardHeader>
 
               <CardContent className="space-y-5">
+                {autofillBanner ? (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    {autofillBanner}
+                  </div>
+                ) : null}
                 <div>
                   <Progress
                     value={displayed.keyword_overlap_pct}
@@ -377,6 +409,17 @@ export function ResumePage() {
           ) : null}
         </div>
       )}
+
+      <ResumeAutofillModal
+        open={autofillOpen}
+        onClose={() => setAutofillOpen(false)}
+        initialData={displayed?.autofill_preview ?? null}
+        onApplied={(updated) => {
+          setAutofillBanner(
+            `Applied extracted resume details to your Student Profile (${updated.completion_pct}% complete).`
+          );
+        }}
+      />
     </AppShell>
   );
 }
