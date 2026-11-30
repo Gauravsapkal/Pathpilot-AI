@@ -226,7 +226,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 
 ### Upgrade Phase G — Resume Upload & Automatic Profile Autofill
 
-**Status:** Complete (Awaiting User Approval for Final Phase H — Security, QA & Full Regression Verification)
+**Status:** Complete (Final QA & Regression Sweep Passed)
 
 #### Key Deliverables
 
@@ -242,4 +242,4 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - **Verification Results:**
   - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 102 source files), `pytest -v` (`39 passed`), `alembic upgrade ... --sql` (exit 0).
   - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium smoke check (`PLAYWRIGHT_PHASE_G_UI_OK`, `0` console/page errors), plus added [phase-g-resume-autofill.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-g-resume-autofill.spec.ts).
-- **Awaiting user approval for final QA, cross-role regression audit, and Git push/deployment sync.**
+- **Final QA & Regression Sweep Complete (2026-12-01):** `alembic upgrade head --sql` (`0001`..`0013`), `ruff check .`, `mypy app` (`102` source files), `pytest -v` (`39/39 passed`), `npm run lint`, `npm run typecheck`, `tsc -b && vite build`, and `FINAL_QA_CHROMIUM_ALL_ROUTES_OK` across public, dark-mode student, mobile TPO, and admin portals all passed with 0 errors. Ready for GitHub push / Railway & Vercel deployment when requested.
