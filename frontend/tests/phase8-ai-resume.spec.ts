@@ -96,7 +96,7 @@ test("student uses AI Career Assistant in rules fallback, toggles consent, analy
     "PROJECTS",
     "Built FastAPI sales dashboard with Pandas",
   ]);
-  await page.getByLabel(/Resume PDF/i).setInputFiles({
+  await page.getByLabel(/Resume File/i).setInputFiles({
     name: "kavya_resume.pdf",
     mimeType: "application/pdf",
     buffer: pdfBuffer,

@@ -722,8 +722,8 @@ export function AdminDashboardPage() {
                     Add Resource
                   </Button>
                 </form>
-                <div className="space-y-1.5">
-                  {resources.slice(0, 5).map((r) => (
+                <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                  {resources.map((r) => (
                     <div
                       key={r.id}
                       className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-xs"
