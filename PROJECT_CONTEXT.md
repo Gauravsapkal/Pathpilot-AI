@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Upgrade Phase D — Student-Side TPO Opportunity Integration & Eligibility Notifications (Complete — Awaiting Approval for Phase E)  
+> **Current Phase:** Upgrade Phase E — Remove User-Facing System Health UI (Complete — Awaiting Approval for Phase F)  
 > **Last Updated:** 2026-11-30
 
 ---
@@ -85,7 +85,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Upgrade Phase D (Student Discovery Integration for "Posted by TPO" Opportunities, Branch/Degree/Batch Eligibility Matching, External Apply Click Separation from Confirmed Applications, Persistent In-App & Email Eligibility Notifications with Preferences & Deduplication) is complete and verified via Pytest (`38/38`), Ruff, Mypy (`101` files), Alembic SQL DDL (`0012_phase_d_notifications`), ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium route checks (`PLAYWRIGHT_PHASE_D_UI_OK`).
+- **Current State:** Upgrade Phase E (Removed User-Facing System Health Route, Page, Nav Links, Menus, Unused Health API Helpers & `health.spec.ts` While Preserving Operational Backend `/health` & `/health/ready` Diagnostics) is complete and verified via ESLint, TypeScript (`tsc -b`), Vite production build, Playwright Chromium verification (`PLAYWRIGHT_PHASE_E_UI_OK`), and `pytest tests/test_health.py` (`5/5`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).

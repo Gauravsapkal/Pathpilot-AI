@@ -163,7 +163,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 
 ### Upgrade Phase D — Student-Side Opportunity Integration & Eligibility Notifications
 
-**Status:** Complete (Awaiting User Approval for Phase E — System Health UI Removal)
+**Status:** Complete (Superseded by Phase E below)
 
 #### Key Deliverables
 
@@ -181,4 +181,23 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - **Verification Results:**
   - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 101 source files), `pytest -v` (`38 passed`), `alembic upgrade ... --sql` (exit 0).
   - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium smoke check against Vite dist (`PLAYWRIGHT_PHASE_D_UI_OK`, `0` console/page errors), plus added [phase-d-student-tpo.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-d-student-tpo.spec.ts) (live Docker E2E skipped while `com.docker.service` is stopped).
-- **Awaiting user approval to start Phase E — Remove User-Facing System Health Module.**
+- **Completed Phase E — Removed User-Facing System Health Module.**
+
+---
+
+### Upgrade Phase E — Remove User-Facing System Health Module
+
+**Status:** Complete (Awaiting User Approval for Phase F — Complete Glassmorphic UI/UX Redesign)
+
+#### Key Deliverables
+
+- **Removed User-Facing System Health UI:**
+  - Deleted [HealthPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/HealthPage.tsx) and removed the `/health` route from [App.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/App.tsx).
+  - Removed `"System Health"` links and navigation entries from [Sidebar.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Sidebar.tsx) (`STUDENT_NAV` and `ADMIN_NAV`), [PublicNav.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/PublicNav.tsx) (`PUBLIC_LINKS` and footer), [Menus.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/components/shared/Menus.tsx), and [AdminDashboardPage.tsx](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/pages/AdminDashboardPage.tsx) (`Inspect Backend Health` button).
+  - Replaced demo `/health` sample notification in [demoData.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/data/demoData.ts) with `/assessment` and removed unused `fetchHealth`, `fetchReadiness`, `HealthData`, `DependencyStatus`, and `ReadinessData` from [api.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/src/lib/api.ts), plus deleted obsolete `frontend/tests/health.spec.ts`.
+- **Preserved Operational Diagnostics:**
+  - Kept backend `/api/v1/health` and `/api/v1/health/ready`, structured logging, Docker Compose healthchecks, and Railway startup readiness diagnostics completely intact.
+- **Verification Results:**
+  - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), zero remaining `/health` or `"System Health"` UI references, Playwright Chromium check (`PLAYWRIGHT_PHASE_E_UI_OK`, `0` console/page errors).
+  - Backend: `pytest tests/test_health.py -v` (`5 passed`).
+- **Awaiting user approval to start Phase F — Complete UI/UX Glassmorphic Redesign.**

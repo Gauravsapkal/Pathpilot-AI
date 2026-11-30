@@ -12,7 +12,6 @@ import {
   Users,
 } from "lucide-react";
 import * as React from "react";
-import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { CareerDemandBarChart } from "@/components/shared/Charts";
@@ -394,9 +393,6 @@ export function AdminDashboardPage() {
             { id: "audit", label: "Audit Logs", count: auditLogs.length },
           ]}
         />
-        <Button asChild variant="outline" size="sm">
-          <Link to="/health">Inspect Backend Health</Link>
-        </Button>
       </div>
 
       {activeTab === "overview" ? (

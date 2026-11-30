@@ -8,7 +8,6 @@ import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
 import { AssessmentPage } from "@/pages/AssessmentPage";
 import { AssistantPage } from "@/pages/AssistantPage";
 import { CareersPage } from "@/pages/CareersPage";
-import { HealthPage } from "@/pages/HealthPage";
 import { InterviewPrepPage } from "@/pages/InterviewPrepPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
@@ -52,7 +51,6 @@ export function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/careers" element={<CareersPage />} />
             <Route path="/jobs" element={<JobsPage />} />
-            <Route path="/health" element={<HealthPage />} />
 
             <Route
               path="/dashboard"

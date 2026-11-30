@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 const PUBLIC_LINKS = [
   { label: "Careers", to: "/careers" },
   { label: "Jobs", to: "/jobs" },
-  { label: "Health", to: "/health" },
 ];
 
 export function PublicNavbar() {
@@ -171,9 +170,6 @@ export function PublicFooter() {
           </Link>
           <Link to="/profile" className="hover:text-foreground">
             Student Profile
-          </Link>
-          <Link to="/health" className="hover:text-foreground">
-            System Health
           </Link>
         </div>
       </div>

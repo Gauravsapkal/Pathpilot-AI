@@ -1,5 +1,4 @@
 import {
-  Activity,
   Bot,
   Briefcase,
   Building2,
@@ -43,7 +42,6 @@ const STUDENT_NAV = [
   { label: "Projects & Portfolio", to: "/projects", icon: FolderGit2 },
   { label: "Interview Prep", to: "/interview-prep", icon: MessageCircleQuestion },
   { label: "Settings", to: "/settings", icon: Settings },
-  { label: "System Health", to: "/health", icon: Activity },
 ];
 
 const TPO_NAV = [
@@ -58,7 +56,6 @@ const ADMIN_NAV = [
   { label: "Job Providers", to: "/jobs", icon: Briefcase },
   { label: "Student Dashboard", to: "/dashboard", icon: LayoutDashboard },
   { label: "Settings", to: "/settings", icon: Settings },
-  { label: "System Health", to: "/health", icon: Activity },
 ];
 
 export function Sidebar({ mode, mobileOpen, onCloseMobile }: SidebarProps) {

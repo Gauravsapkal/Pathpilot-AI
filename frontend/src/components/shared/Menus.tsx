@@ -6,7 +6,6 @@ import {
   LogOut,
   Settings,
   Shield,
-  UserCheck,
   UserCircle,
 } from "lucide-react";
 import * as React from "react";
@@ -260,15 +259,6 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
                 </Link>
               </>
             ) : null}
-            <Link
-              to="/health"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-            >
-              <UserCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              System Health
-            </Link>
           </div>
           <div className="border-t border-border pt-1">
             {user ? (

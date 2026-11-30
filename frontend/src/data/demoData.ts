@@ -271,11 +271,11 @@ export const DEMO_NOTIFICATIONS: DemoNotification[] = [
   },
   {
     id: "notif-3",
-    title: "System Health Verified",
-    description: "Check live FastAPI, PostgreSQL, and Redis status anytime on /health.",
+    title: "Demo: Career Assessment Ready",
+    description: "Complete the Career Discovery Quiz to unlock personalized recommendations.",
     timeAgo: "Today",
     unread: false,
-    href: "/health",
+    href: "/assessment",
   },
 ];
 
