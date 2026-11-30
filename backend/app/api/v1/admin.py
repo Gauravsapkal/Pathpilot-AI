@@ -34,6 +34,9 @@ from app.schemas.admin import (
     AdminTPOApprovalUpdate,
     AdminTPOInviteRequest,
     AdminTPOListResponse,
+    AdminTPOOpportunityListResponse,
+    AdminTPOOpportunityModerate,
+    AdminTPOOpportunityResponse,
     AdminTPOResponse,
     AuditLogListResponse,
     PlatformAnalyticsResponse,
@@ -456,3 +459,54 @@ def update_tpo_approval(
         db, actor, tpo_id, payload, client_ip=_client_ip(request)
     )
     return AdminTPOResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/tpo-opportunities",
+    response_model=AdminTPOOpportunityListResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_roles("admin", "super_admin"))],
+)
+def list_tpo_opportunities_admin(
+    request: Request,
+    opportunity_status: str | None = Query(default=None, max_length=20),
+    db: Session = Depends(get_db),
+) -> AdminTPOOpportunityListResponse:
+    """List all institutional TPO opportunities for admin moderation."""
+    items = admin_service.list_admin_tpo_opportunities(db, opportunity_status=opportunity_status)
+    return AdminTPOOpportunityListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.patch(
+    "/tpo-opportunities/{opportunity_id}/moderate",
+    response_model=AdminTPOOpportunityResponse,
+    status_code=status.HTTP_200_OK,
+)
+def moderate_tpo_opportunity(
+    opportunity_id: uuid.UUID,
+    payload: AdminTPOOpportunityModerate,
+    request: Request,
+    actor: User = Depends(require_roles("admin", "super_admin")),
+    db: Session = Depends(get_db),
+) -> AdminTPOOpportunityResponse:
+    """Moderate (close/republish) any institutional TPO opportunity (audited)."""
+    item = admin_service.moderate_admin_tpo_opportunity(
+        db, actor, opportunity_id, payload, client_ip=_client_ip(request)
+    )
+    return AdminTPOOpportunityResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.delete(
+    "/tpo-opportunities/{opportunity_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_tpo_opportunity_admin(
+    opportunity_id: uuid.UUID,
+    request: Request,
+    actor: User = Depends(require_roles("admin", "super_admin")),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete an inappropriate TPO opportunity (audited)."""
+    admin_service.delete_admin_tpo_opportunity(
+        db, actor, opportunity_id, client_ip=_client_ip(request)
+    )

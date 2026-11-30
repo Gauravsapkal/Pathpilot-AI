@@ -1,18 +1,49 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, CheckCircle2, Clock, Save, ShieldAlert } from "lucide-react";
-import * as React from "react";
+import {
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  ExternalLink,
+  FilePlus2,
+  GraduationCap,
+  Lock,
+  MousePointerClick,
+  Plus,
+  Send,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/shared/AppShell";
-import { ErrorState, LoadingState } from "@/components/shared/States";
+import { TpoPerformanceBarChart } from "@/components/shared/Charts";
+import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
+import {
+  TPOOpportunityFormPayload,
+  TPOOpportunityItem,
+  TpoOpportunityModal,
+} from "@/components/tpo/TpoOpportunityModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
 import { ApiError, apiRequest } from "@/lib/api";
-import { type TpoApprovalStatus } from "@/lib/auth";
 
-interface TpoProfileData {
+interface TPOProfile {
   id: string;
   user_id: string;
   full_name: string;
@@ -21,40 +52,130 @@ interface TpoProfileData {
   department: string;
   designation: string;
   contact_number: string;
-  approval_status: TpoApprovalStatus;
-  approved_at: string | null;
-  rejection_reason: string | null;
-  created_at: string;
-  updated_at: string;
+  approval_status: "pending" | "approved" | "rejected" | "suspended";
+  approved_at?: string | null;
+  rejection_reason?: string | null;
 }
+
+interface TPODashboardData {
+  approval_status: TPOProfile["approval_status"];
+  institution_name: string;
+  metrics: {
+    total_published: number;
+    active_jobs: number;
+    active_internships: number;
+    draft_count: number;
+    closed_count: number;
+    expired_count: number;
+    total_applications: number;
+    total_views: number;
+    total_external_clicks: number;
+  };
+  performance: Array<{
+    id: string;
+    title: string;
+    company: string;
+    opportunity_type: string;
+    opportunity_status: string;
+    views_count: number;
+    saved_count: number;
+    applications_count: number;
+    external_apply_clicks: number;
+    deadline_at: string | null;
+  }>;
+  recent_activity: Array<{
+    id: string;
+    action: string;
+    resource_id: string;
+    details: string;
+    created_at: string;
+  }>;
+}
+
+const APPROVAL_BADGE: Record<
+  TPOProfile["approval_status"],
+  "warning" | "success" | "danger" | "secondary"
+> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
+  suspended: "danger",
+};
+
+const OPP_STATUS_BADGE: Record<
+  TPOOpportunityItem["opportunity_status"],
+  "secondary" | "success" | "warning" | "danger"
+> = {
+  draft: "secondary",
+  published: "success",
+  closed: "warning",
+  expired: "danger",
+};
 
 export function TpoDashboardPage() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingOpp, setEditingOpp] = useState<TPOOpportunityItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TPOOpportunityItem | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  // Institutional profile form state
+  const [fullName, setFullName] = useState("");
+  const [institutionName, setInstitutionName] = useState("");
+  const [department, setDepartment] = useState("");
+  const [designation, setDesignation] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
   const profileQuery = useQuery({
-    queryKey: ["tpo-profile-me"],
-    queryFn: () => apiRequest<TpoProfileData>("/tpo/profile/me"),
+    queryKey: ["tpo", "profile"],
+    queryFn: () => apiRequest<TPOProfile>("/tpo/profile/me"),
   });
 
-  const [fullName, setFullName] = React.useState("");
-  const [institutionName, setInstitutionName] = React.useState("");
-  const [department, setDepartment] = React.useState("");
-  const [designation, setDesignation] = React.useState("");
-  const [contactNumber, setContactNumber] = React.useState("");
-  const [savedBanner, setSavedBanner] = React.useState(false);
+  const dashboardQuery = useQuery({
+    queryKey: ["tpo", "dashboard"],
+    queryFn: () => apiRequest<TPODashboardData>("/tpo/dashboard"),
+  });
 
-  React.useEffect(() => {
-    const p = profileQuery.data?.data;
-    if (!p) return;
-    setFullName(p.full_name);
-    setInstitutionName(p.institution_name);
-    setDepartment(p.department);
-    setDesignation(p.designation);
-    setContactNumber(p.contact_number);
-  }, [profileQuery.data]);
+  const opportunitiesQuery = useQuery({
+    queryKey: ["tpo", "opportunities", statusFilter, typeFilter, searchQuery],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (typeFilter) params.set("opportunity_type", typeFilter);
+      if (searchQuery.trim()) params.set("q", searchQuery.trim());
+      const qs = params.toString();
+      return apiRequest<TPOOpportunityItem[]>(`/tpo/opportunities${qs ? `?${qs}` : ""}`);
+    },
+  });
 
-  const updateMutation = useMutation({
+  const profile = profileQuery.data?.data;
+  const dashboard = dashboardQuery.data?.data;
+  const opportunities = opportunitiesQuery.data?.data ?? [];
+  const isApproved = profile?.approval_status === "approved";
+
+  useEffect(() => {
+    if (!profile) return;
+    setFullName(profile.full_name);
+    setInstitutionName(profile.institution_name);
+    setDepartment(profile.department);
+    setDesignation(profile.designation);
+    setContactNumber(profile.contact_number);
+  }, [profile]);
+
+  const invalidateTpoQueries = () => {
+    void queryClient.invalidateQueries({ queryKey: ["tpo", "dashboard"] });
+    void queryClient.invalidateQueries({ queryKey: ["tpo", "opportunities"] });
+  };
+
+  const updateProfileMutation = useMutation({
     mutationFn: () =>
-      apiRequest<TpoProfileData>("/tpo/profile/me", {
+      apiRequest<TPOProfile>("/tpo/profile/me", {
         method: "PATCH",
         body: JSON.stringify({
           full_name: fullName.trim(),
@@ -65,180 +186,641 @@ export function TpoDashboardPage() {
         }),
       }),
     onSuccess: () => {
-      setSavedBanner(true);
-      void queryClient.invalidateQueries({ queryKey: ["tpo-profile-me"] });
+      setSavedNotice("TPO profile updated cleanly.");
+      void queryClient.invalidateQueries({ queryKey: ["tpo", "profile"] });
+      void queryClient.invalidateQueries({ queryKey: ["tpo", "dashboard"] });
     },
   });
 
-  const profile = profileQuery.data?.data;
+  const saveOpportunityMutation = useMutation({
+    mutationFn: (payload: TPOOpportunityFormPayload) => {
+      if (editingOpp) {
+        const { publish_immediately: _ignored, ...updateBody } = payload;
+        void _ignored;
+        return apiRequest<TPOOpportunityItem>(`/tpo/opportunities/${editingOpp.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(updateBody),
+        });
+      }
+      return apiRequest<TPOOpportunityItem>("/tpo/opportunities", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: (res) => {
+      setModalOpen(false);
+      setEditingOpp(null);
+      setActionFeedback(
+        `Saved "${res.data.title}" (${res.data.opportunity_status.toUpperCase()}).`
+      );
+      invalidateTpoQueries();
+    },
+  });
 
-  return (
-    <AppShell title="TPO Placement Portal" mode="tpo">
-      {profileQuery.isPending ? (
+  const publishMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<TPOOpportunityItem>(`/tpo/opportunities/${id}/publish`, {
+        method: "POST",
+      }),
+    onSuccess: (res) => {
+      setActionFeedback(`Published "${res.data.title}" to the student portal.`);
+      invalidateTpoQueries();
+    },
+  });
+
+  const closeMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<TPOOpportunityItem>(`/tpo/opportunities/${id}/close`, {
+        method: "POST",
+      }),
+    onSuccess: (res) => {
+      setActionFeedback(`Closed "${res.data.title}".`);
+      invalidateTpoQueries();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<{ message: string }>(`/tpo/opportunities/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      setActionFeedback("Opportunity deleted.");
+      invalidateTpoQueries();
+    },
+  });
+
+  if (profileQuery.isPending || dashboardQuery.isPending) {
+    return (
+      <AppShell title="TPO Placement Portal" mode="tpo">
         <LoadingState rows={4} />
-      ) : profileQuery.isError || !profile ? (
+      </AppShell>
+    );
+  }
+
+  if (profileQuery.isError || !profile) {
+    return (
+      <AppShell title="TPO Placement Portal" mode="tpo">
         <ErrorState
           description={
             profileQuery.error instanceof ApiError
               ? profileQuery.error.message
-              : "Could not load your TPO institutional profile."
+              : "Could not load your TPO placement profile."
           }
           onRetry={() => void profileQuery.refetch()}
         />
-      ) : (
-        <div className="space-y-6">
-          <div
-            role="status"
-            className={
-              profile.approval_status === "approved"
-                ? "flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
-                : profile.approval_status === "pending"
-                  ? "flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
-                  : "flex flex-col gap-2 rounded-2xl border border-red-200 bg-red-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
-            }
-          >
-            <div className="flex items-start gap-3">
-              {profile.approval_status === "approved" ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-700" aria-hidden="true" />
-              ) : profile.approval_status === "pending" ? (
-                <Clock className="mt-0.5 h-5 w-5 text-amber-700" aria-hidden="true" />
-              ) : (
-                <ShieldAlert className="mt-0.5 h-5 w-5 text-red-700" aria-hidden="true" />
-              )}
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  {profile.approval_status === "approved"
-                    ? "Institutional TPO Account Approved"
-                    : profile.approval_status === "pending"
-                      ? "Pending Administrator Approval"
-                      : `TPO Account ${profile.approval_status}`}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {profile.approval_status === "approved"
-                    ? `${profile.institution_name} is authorized to manage campus placements once Phase C opportunity workflows are enabled.`
-                    : profile.approval_status === "pending"
-                      ? "An administrator must approve your institutional account before you can publish placement drives and job openings."
-                      : (profile.rejection_reason ??
-                        "Contact a platform administrator to review your institutional placement status.")}
-                </p>
-              </div>
-            </div>
-            <Badge
-              variant={
-                profile.approval_status === "approved"
-                  ? "success"
-                  : profile.approval_status === "pending"
-                    ? "demo"
-                    : "danger"
-              }
-              className="w-fit capitalize"
-            >
-              {profile.approval_status}
-            </Badge>
-          </div>
+      </AppShell>
+    );
+  }
 
-          <Card>
+  const metrics = dashboard?.metrics ?? {
+    total_published: 0,
+    active_jobs: 0,
+    active_internships: 0,
+    draft_count: 0,
+    closed_count: 0,
+    expired_count: 0,
+    total_applications: 0,
+    total_views: 0,
+    total_external_clicks: 0,
+  };
+
+  const chartData = (dashboard?.performance ?? []).slice(0, 6).map((row) => ({
+    label: row.title.length > 18 ? `${row.title.slice(0, 16)}..` : row.title,
+    views: row.views_count,
+    applications: row.applications_count,
+    externalClicks: row.external_apply_clicks,
+    saves: row.saved_count,
+  }));
+
+  const openCreateModal = () => {
+    setEditingOpp(null);
+    saveOpportunityMutation.reset();
+    setModalOpen(true);
+  };
+
+  const openEditModal = (opp: TPOOpportunityItem) => {
+    setEditingOpp(opp);
+    saveOpportunityMutation.reset();
+    setModalOpen(true);
+  };
+
+  return (
+    <AppShell title="TPO Placement Portal" mode="tpo">
+      <div className="space-y-6">
+        {!isApproved ? (
+          <Card className="border-amber-200 bg-amber-50/70">
             <CardHeader>
-              <div className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <ShieldAlert className="h-5 w-5 text-amber-700" aria-hidden="true" />
+                  <div>
+                    <CardTitle className="text-amber-950">
+                      {profile.approval_status === "pending"
+                        ? "Pending Administrator Approval"
+                        : `Institutional Approval Status: ${profile.approval_status.toUpperCase()}`}
+                    </CardTitle>
+                    <CardDescription className="text-amber-900">
+                      {profile.approval_status === "pending"
+                        ? "A PathPilot administrator must approve your campus placement cell before you can create or publish opportunities."
+                        : profile.rejection_reason ||
+                          "Your TPO publishing privileges are currently paused. Contact an administrator."}
+                    </CardDescription>
+                  </div>
+                </div>
+                <Badge variant={APPROVAL_BADGE[profile.approval_status]}>
+                  {profile.approval_status}
+                </Badge>
+              </div>
+            </CardHeader>
+          </Card>
+        ) : (
+          <Card className="border-emerald-200 bg-emerald-50/50">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
                 <div>
-                  <CardTitle>Institutional Placement Profile</CardTitle>
-                  <CardDescription>
-                    Registered official email: <strong>{profile.official_email}</strong>
+                  <CardTitle className="text-emerald-950">
+                    Institutional TPO Account Approved — {profile.institution_name}
+                  </CardTitle>
+                  <CardDescription className="text-emerald-900">
+                    Signed in as {profile.full_name} ({profile.designation}) •{" "}
+                    {profile.department}
                   </CardDescription>
                 </div>
               </div>
+              <Button variant="accent" onClick={openCreateModal}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Post Opportunity
+              </Button>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {savedBanner ? (
-                <p
-                  role="status"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm text-emerald-900"
-                >
-                  TPO profile updated cleanly.
-                </p>
-              ) : null}
+          </Card>
+        )}
 
-              {updateMutation.isError ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm text-red-900"
-                >
-                  {updateMutation.error instanceof ApiError
-                    ? updateMutation.error.message
-                    : "Failed to save profile changes."}
-                </p>
-              ) : null}
+        {actionFeedback ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+            {actionFeedback}
+          </div>
+        ) : null}
 
+        {(publishMutation.isError || closeMutation.isError || deleteMutation.isError) ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-900">
+            {((publishMutation.error || closeMutation.error || deleteMutation.error) instanceof
+            ApiError
+              ? (publishMutation.error || closeMutation.error || deleteMutation.error)?.message
+              : "Opportunity workflow action failed.")}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            items={[
+              { id: "all", label: "All Workspace" },
+              { id: "overview", label: "Metrics & Analytics" },
+              { id: "opportunities", label: "Manage Opportunities", count: opportunities.length },
+              { id: "profile", label: "Institutional Profile" },
+            ]}
+          />
+          {activeTab === "opportunities" && isApproved ? (
+            <Button variant="accent" size="sm" onClick={openCreateModal}>
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+              New Draft / Opportunity
+            </Button>
+          ) : null}
+        </div>
+
+        {activeTab === "all" || activeTab === "overview" ? (
+          <div className="space-y-6">
+            <section
+              aria-label="Placement Cell Metrics"
+              className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+            >
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Published</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>{metrics.total_published}</span>
+                    <Send className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Active Jobs</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>{metrics.active_jobs}</span>
+                    <Briefcase className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Active Internships</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>{metrics.active_internships}</span>
+                    <GraduationCap className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Drafts</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>{metrics.draft_count}</span>
+                    <Edit3 className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Expired / Closed</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>{metrics.expired_count + metrics.closed_count}</span>
+                    <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription>Applications / Clicks</CardDescription>
+                  <CardTitle className="flex items-center justify-between text-2xl">
+                    <span>
+                      {metrics.total_applications} / {metrics.total_external_clicks}
+                    </span>
+                    <MousePointerClick className="h-4 w-4 text-purple-600" aria-hidden="true" />
+                  </CardTitle>
+                </CardHeader>
+              </Card>
+            </section>
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle>Opportunity Performance Overview</CardTitle>
+                  <CardDescription>
+                    Live student views ({metrics.total_views} total), external apply clicks, and
+                    applications per drive
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {chartData.length === 0 ? (
+                    <EmptyState
+                      title="No placement drives recorded yet"
+                      description="Create and publish an opportunity to track live student engagement and applications."
+                      actionLabel={isApproved ? "Create First Opportunity" : undefined}
+                      onAction={isApproved ? openCreateModal : undefined}
+                    />
+                  ) : (
+                    <TpoPerformanceBarChart data={chartData} />
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Activity</CardTitle>
+                  <CardDescription>Latest placement cell actions & audits</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {(dashboard?.recent_activity ?? []).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No recent activity logged for your placement cell yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-3">
+                      {(dashboard?.recent_activity ?? []).map((item) => (
+                        <li
+                          key={item.id}
+                          className="rounded-xl border border-border/80 bg-muted/20 p-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-foreground">{item.action}</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {new Date(item.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-muted-foreground">{item.details}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        ) : null}
+
+        {activeTab === "all" || activeTab === "opportunities" ? (
+          <Card>
+            <CardHeader className="space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle>Campus Opportunities</CardTitle>
+                  <CardDescription>
+                    Draft, review, publish, close, and monitor institutional placement opportunities
+                  </CardDescription>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input
+                  aria-label="Search opportunities"
+                  placeholder="Search by job title, company, or location..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <Select
+                  aria-label="Filter by status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="">All Statuses</option>
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                  <option value="closed">Closed</option>
+                  <option value="expired">Expired</option>
+                </Select>
+                <Select
+                  aria-label="Filter by opportunity type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                >
+                  <option value="">All Types</option>
+                  <option value="full_time">Full-time Job</option>
+                  <option value="internship">Internship</option>
+                  <option value="part_time">Part-time Job</option>
+                  <option value="apprenticeship">Apprenticeship</option>
+                  <option value="graduate_trainee">Graduate Trainee</option>
+                  <option value="placement_drive">Placement Drive</option>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {opportunitiesQuery.isPending ? (
+                <LoadingState rows={3} />
+              ) : opportunitiesQuery.isError ? (
+                <ErrorState
+                  description={
+                    opportunitiesQuery.error instanceof ApiError
+                      ? opportunitiesQuery.error.message
+                      : "Could not load your institutional opportunities."
+                  }
+                  onRetry={() => void opportunitiesQuery.refetch()}
+                />
+              ) : opportunities.length === 0 ? (
+                <EmptyState
+                  title="No opportunities match this filter"
+                  description="Draft a new campus job, internship, or placement drive to publish for students."
+                  actionLabel={isApproved ? "Create Opportunity" : undefined}
+                  onAction={isApproved ? openCreateModal : undefined}
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Role & Company</TableHead>
+                      <TableHead>Type & Mode</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Engagement</TableHead>
+                      <TableHead>Deadline</TableHead>
+                      <TableHead className="text-right">Workflow</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {opportunities.map((opp) => (
+                      <TableRow key={opp.id}>
+                        <TableCell>
+                          <p className="font-semibold text-foreground">{opp.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {opp.company} • {opp.location}
+                            {opp.compensation_label ? ` • ${opp.compensation_label}` : ""}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <p className="text-xs font-medium capitalize text-foreground">
+                            {opp.opportunity_type.replace(/_/g, " ")}
+                          </p>
+                          <p className="text-xs capitalize text-muted-foreground">
+                            {opp.remote_type}
+                          </p>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={OPP_STATUS_BADGE[opp.opportunity_status]}>
+                            {opp.opportunity_status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {opp.views_count} views • {opp.external_apply_clicks} clicks •{" "}
+                          {opp.applications_count} apps
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {opp.deadline_at ? new Date(opp.deadline_at).toLocaleDateString() : "—"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!isApproved}
+                              onClick={() => openEditModal(opp)}
+                            >
+                              Edit
+                            </Button>
+                            {opp.opportunity_status === "draft" ||
+                            opp.opportunity_status === "closed" ? (
+                              <Button
+                                size="sm"
+                                variant="accent"
+                                disabled={!isApproved || publishMutation.isPending}
+                                onClick={() => publishMutation.mutate(opp.id)}
+                              >
+                                Publish
+                              </Button>
+                            ) : null}
+                            {opp.opportunity_status === "published" ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={!isApproved || closeMutation.isPending}
+                                onClick={() => closeMutation.mutate(opp.id)}
+                              >
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                Close
+                              </Button>
+                            ) : null}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              asChild
+                              aria-label={`Open apply URL for ${opp.title}`}
+                            >
+                              <a href={opp.apply_url} target="_blank" rel="noreferrer">
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              </a>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!isApproved || deleteMutation.isPending}
+                              onClick={() => setDeleteTarget(opp)}
+                              aria-label={`Delete ${opp.title}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {activeTab === "all" || activeTab === "profile" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                Institutional Placement Profile
+              </CardTitle>
+              <CardDescription>
+                Manage your officer credentials and college placement cell metadata ({profile.official_email})
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  setSavedBanner(false);
-                  updateMutation.mutate();
+                  setSavedNotice(null);
+                  updateProfileMutation.mutate();
                 }}
                 className="grid gap-4 sm:grid-cols-2"
               >
                 <div className="space-y-1.5">
-                  <Label htmlFor="tpo-prof-name">Officer full name</Label>
+                  <Label htmlFor="tpo-full-name">Full Name</Label>
                   <Input
-                    id="tpo-prof-name"
+                    id="tpo-full-name"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     required
                   />
                 </div>
-
                 <div className="space-y-1.5">
-                  <Label htmlFor="tpo-prof-inst">College / Institution</Label>
+                  <Label htmlFor="tpo-institution">College / Institution Name</Label>
                   <Input
-                    id="tpo-prof-inst"
+                    id="tpo-institution"
                     value={institutionName}
                     onChange={(e) => setInstitutionName(e.target.value)}
                     required
                   />
                 </div>
-
                 <div className="space-y-1.5">
-                  <Label htmlFor="tpo-prof-dept">Department</Label>
+                  <Label htmlFor="tpo-dept">Department</Label>
                   <Input
-                    id="tpo-prof-dept"
+                    id="tpo-dept"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                     required
                   />
                 </div>
-
                 <div className="space-y-1.5">
-                  <Label htmlFor="tpo-prof-desig">Designation</Label>
+                  <Label htmlFor="tpo-desig">Designation</Label>
                   <Input
-                    id="tpo-prof-desig"
+                    id="tpo-desig"
                     value={designation}
                     onChange={(e) => setDesignation(e.target.value)}
                     required
                   />
                 </div>
-
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="tpo-prof-contact">Contact number</Label>
+                  <Label htmlFor="tpo-phone">Contact Number</Label>
                   <Input
-                    id="tpo-prof-contact"
+                    id="tpo-phone"
                     value={contactNumber}
                     onChange={(e) => setContactNumber(e.target.value)}
                     required
                   />
                 </div>
 
+                {updateProfileMutation.isError ? (
+                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900 sm:col-span-2">
+                    {updateProfileMutation.error instanceof ApiError
+                      ? updateProfileMutation.error.message
+                      : "Could not save profile changes."}
+                  </p>
+                ) : null}
+
+                {savedNotice ? (
+                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 sm:col-span-2">
+                    {savedNotice}
+                  </p>
+                ) : null}
+
                 <div className="sm:col-span-2">
-                  <Button type="submit" variant="accent" disabled={updateMutation.isPending}>
-                    <Save className="h-4 w-4" aria-hidden="true" />
-                    {updateMutation.isPending ? "Saving..." : "Save Institutional Profile"}
+                  <Button type="submit" disabled={updateProfileMutation.isPending}>
+                    {updateProfileMutation.isPending ? "Saving..." : "Save Institutional Profile"}
                   </Button>
                 </div>
               </form>
             </CardContent>
           </Card>
-        </div>
-      )}
+        ) : null}
+      </div>
+
+      <TpoOpportunityModal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingOpp(null);
+        }}
+        editing={editingOpp}
+        submitting={saveOpportunityMutation.isPending}
+        errorMessage={
+          saveOpportunityMutation.isError
+            ? saveOpportunityMutation.error instanceof ApiError
+              ? saveOpportunityMutation.error.message
+              : "Could not save opportunity. Check your fields."
+            : null
+        }
+        onSubmit={(payload) => saveOpportunityMutation.mutate(payload)}
+      />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Opportunity"
+        description={`Are you sure you want to permanently delete "${deleteTarget?.title ?? ""}"? This cannot be undone.`}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleteMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              className="bg-red-600 hover:bg-red-700"
+              disabled={deleteMutation.isPending || !deleteTarget}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Confirm Delete"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Published opportunities can alternatively be closed so existing analytics remain visible in
+          your placement reports.
+        </p>
+      </Modal>
     </AppShell>
   );
 }

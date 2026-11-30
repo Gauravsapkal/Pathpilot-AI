@@ -8,6 +8,7 @@ from app.services.job_sync_service import (
     sync_all_enabled_sources,
     sync_job_source,
 )
+from app.services.tpo_opportunity_service import expire_overdue_tpo_opportunities
 from app.workers.celery_app import celery_app
 
 
@@ -41,6 +42,13 @@ def expire_stale_jobs_task() -> dict[str, int]:
     """Mark expired or stale job listings inactive."""
     with SessionLocal() as db:
         return {"expired_count": expire_stale_jobs(db)}
+
+
+@celery_app.task(name="app.workers.tasks.expire_tpo_opportunities_task")
+def expire_tpo_opportunities_task() -> dict[str, int]:
+    """Mark overdue published TPO opportunities as expired."""
+    with SessionLocal() as db:
+        return {"expired_tpo_count": expire_overdue_tpo_opportunities(db)}
 
 
 @worker_ready.connect

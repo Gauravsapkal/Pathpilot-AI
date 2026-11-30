@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { CareerDemandBarChart } from "@/components/shared/Charts";
+import { AdminTpoOpportunitiesCard } from "@/components/admin/AdminTpoOpportunitiesCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1172,6 +1173,8 @@ export function AdminDashboardPage() {
               </form>
             </CardContent>
           </Card>
+
+          <AdminTpoOpportunitiesCard />
         </div>
       ) : null}
     </AppShell>

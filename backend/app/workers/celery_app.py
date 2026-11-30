@@ -30,6 +30,10 @@ _celery_conf: dict[str, object] = {
             "task": "app.workers.tasks.expire_stale_jobs_task",
             "schedule": 86400.0,
         },
+        "expire-tpo-opportunities": {
+            "task": "app.workers.tasks.expire_tpo_opportunities_task",
+            "schedule": 900.0,
+        },
     },
 }
 

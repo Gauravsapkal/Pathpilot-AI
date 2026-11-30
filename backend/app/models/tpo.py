@@ -47,3 +47,4 @@ class TPOProfile(Base):
 
     user = relationship("User", back_populates="tpo_profile", foreign_keys=[user_id])
     approved_by = relationship("User", foreign_keys=[approved_by_user_id])
+    opportunities = relationship("Job", back_populates="tpo_profile", cascade="all, delete-orphan")

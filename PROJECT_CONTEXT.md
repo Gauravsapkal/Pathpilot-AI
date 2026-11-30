@@ -2,7 +2,7 @@
 
 > **Tagline:** Your Skills. Your Potential. Your Career.  
 > **Product Type:** AI-Powered Student Career Development Platform  
-> **Current Phase:** Upgrade Phase B — TPO Role, Authentication & Authorization (Complete — Awaiting Approval for Phase C)  
+> **Current Phase:** Upgrade Phase C — TPO Dashboard & Opportunity Management (Complete — Awaiting Approval for Phase D)  
 > **Last Updated:** 2026-11-30
 
 ---
@@ -85,7 +85,7 @@ PathPilot AI helps school students (age 13+), diploma students, undergraduates, 
 
 ## 6. Repository Status & Existing Functionality
 
-- **Current State:** Upgrade Phase B (TPO Role, Authentication, Institutional Profile, RBAC Isolation & Admin TPO Approval/Invite Workflow) is complete and verified via Pytest (`36/36`), Ruff, Mypy (`95` files), ESLint, TypeScript, Vite production build, and Playwright Chromium route checks.
+- **Current State:** Upgrade Phase C (Real PostgreSQL TPO Dashboard KPIs/Charts/Activity, Full Opportunity CRUD & Draft->Publish->Close->Expire Workflow, Auto-Expiry Worker + Read Guard, Admin Institutional Opportunity Moderation & Audited Deletes) is complete and verified via Pytest (`37/37`), Ruff, Mypy (`96` files), Alembic SQL DDL check (`0011_phase_c_tpo_opportunities`), ESLint, TypeScript (`tsc -b`), Vite production build, and Playwright Chromium route/modal checks (`PLAYWRIGHT_PHASE_C_UI_OK`).
 - **Existing Functionality (Must Remain Unchanged):**
   - FastAPI `/api/v1/health` and `/api/v1/health/ready` endpoints with structured JSON envelopes, request-ID middleware, and CORS allowlist.
   - Argon2id auth, JWT in-memory access tokens, rotating `HttpOnly` refresh cookies with reuse revocation, email verification gate, password reset, Redis/fallback rate limiting, and server-side RBAC (`student`, `admin`, `super_admin`).

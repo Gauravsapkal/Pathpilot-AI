@@ -5,7 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.health import MetaInfo
-from app.schemas.tpo import TPOApprovalStatus
+from app.schemas.tpo import OpportunityStatus, OpportunityType, TPOApprovalStatus
 
 
 class CareerDemandMetric(BaseModel):
@@ -343,3 +343,32 @@ class AdminTPOInviteRequest(BaseModel):
         if not any(ch.isdigit() for ch in value):
             raise ValueError("Password must contain at least one digit")
         return value
+
+
+class AdminTPOOpportunityItem(BaseModel):
+    id: uuid.UUID
+    tpo_profile_id: uuid.UUID
+    institution_name: str
+    officer_email: str
+    title: str
+    company: str
+    opportunity_type: OpportunityType
+    opportunity_status: OpportunityStatus
+    location: str
+    deadline_at: datetime | None = None
+    created_at: datetime
+
+
+class AdminTPOOpportunityListResponse(BaseModel):
+    data: list[AdminTPOOpportunityItem]
+    meta: MetaInfo
+
+
+class AdminTPOOpportunityResponse(BaseModel):
+    data: AdminTPOOpportunityItem
+    meta: MetaInfo
+
+
+class AdminTPOOpportunityModerate(BaseModel):
+    opportunity_status: Literal["published", "closed"]
+    reason: str | None = Field(default=None, max_length=400)

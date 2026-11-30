@@ -68,7 +68,13 @@ _source_seed_lock = threading.Lock()
 
 def ensure_default_job_sources(db: Session) -> list[JobSource]:
     """Ensure the 4 external job provider registry entries exist cleanly."""
-    existing = list(db.scalars(select(JobSource).order_by(JobSource.provider_key.asc())).all())
+    existing = list(
+        db.scalars(
+            select(JobSource)
+            .where(JobSource.provider_key != "tpo_portal")
+            .order_by(JobSource.provider_key.asc())
+        ).all()
+    )
     if len(existing) >= len(_DEFAULT_SOURCES):
         return existing
 
@@ -86,7 +92,13 @@ def ensure_default_job_sources(db: Session) -> list[JobSource]:
             except IntegrityError:
                 db.rollback()
 
-    return list(db.scalars(select(JobSource).order_by(JobSource.provider_key.asc())).all())
+    return list(
+        db.scalars(
+            select(JobSource)
+            .where(JobSource.provider_key != "tpo_portal")
+            .order_by(JobSource.provider_key.asc())
+        ).all()
+    )
 
 
 def expire_stale_jobs(db: Session) -> int:
@@ -105,7 +117,12 @@ def expire_stale_jobs(db: Session) -> int:
         if verified_at.tzinfo is None:
             verified_at = verified_at.replace(tzinfo=UTC)
 
-        if (expires_at is not None and expires_at < now) or verified_at < stale_cutoff:
+        if job.tpo_profile_id is not None:
+            if expires_at is not None and expires_at <= now:
+                job.is_active = False
+                job.opportunity_status = "expired"
+                expired_count += 1
+        elif (expires_at is not None and expires_at < now) or verified_at < stale_cutoff:
             job.is_active = False
             expired_count += 1
 

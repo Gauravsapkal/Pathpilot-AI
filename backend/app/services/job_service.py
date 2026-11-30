@@ -25,6 +25,7 @@ from app.schemas.job import (
 )
 from app.services.job_sync_service import ensure_default_job_sources
 from app.services.realtime_hub import publish_realtime_event
+from app.services.tpo_opportunity_service import expire_overdue_tpo_opportunities
 
 _PROFICIENCY_WEIGHT: dict[str, float] = {
     "beginner": 0.55,
@@ -194,12 +195,13 @@ def search_jobs(
     page_size: int = 12,
 ) -> JobSearchPage:
     """Query PostgreSQL cached jobs only (zero request-time scraping)."""
+    expire_overdue_tpo_opportunities(db)
     sources = ensure_default_job_sources(db)
     jobs = list(
         db.scalars(
             select(Job)
             .options(joinedload(Job.source))
-            .where(Job.is_active.is_(True))
+            .where(Job.is_active.is_(True), Job.opportunity_status == "published")
         ).all()
     )
 
@@ -300,8 +302,15 @@ def search_jobs(
 
 def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
     """Fetch a single job detail, record view telemetry, and return match explanation."""
+    expire_overdue_tpo_opportunities(db)
     job = db.scalar(
-        select(Job).options(joinedload(Job.source)).where(Job.id == job_id, Job.is_active.is_(True))
+        select(Job)
+        .options(joinedload(Job.source))
+        .where(
+            Job.id == job_id,
+            Job.is_active.is_(True),
+            Job.opportunity_status == "published",
+        )
     )
     if job is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job listing not found")
@@ -324,7 +333,14 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
 
 def save_job(db: Session, user: User, job_id: uuid.UUID) -> bool:
     """Idempotently bookmark a job listing for the authenticated student."""
-    job = db.scalar(select(Job).where(Job.id == job_id, Job.is_active.is_(True)))
+    expire_overdue_tpo_opportunities(db)
+    job = db.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.is_active.is_(True),
+            Job.opportunity_status == "published",
+        )
+    )
     if job is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job listing not found")
 
@@ -393,7 +409,15 @@ def upsert_application(
     db: Session, user: User, payload: ApplicationCreateRequest
 ) -> JobApplicationRead:
     """Create or update a self-reported application status entry."""
-    job = db.scalar(select(Job).options(joinedload(Job.source)).where(Job.id == payload.job_id))
+    job = db.scalar(
+        select(Job)
+        .options(joinedload(Job.source))
+        .where(
+            Job.id == payload.job_id,
+            Job.is_active.is_(True),
+            Job.opportunity_status == "published",
+        )
+    )
     if job is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job listing not found")
 

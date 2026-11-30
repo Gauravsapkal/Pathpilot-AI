@@ -40,6 +40,8 @@ from app.schemas.admin import (
     AdminTPOApprovalUpdate,
     AdminTPOInviteRequest,
     AdminTPOItem,
+    AdminTPOOpportunityItem,
+    AdminTPOOpportunityModerate,
     AuditLogItem,
     CareerDemandMetric,
     PlatformAnalyticsOverview,
@@ -825,3 +827,102 @@ def update_tpo_approval(
     db.commit()
     db.refresh(profile)
     return _to_admin_tpo_item(profile)
+
+
+def _to_admin_tpo_opp(job: Job) -> AdminTPOOpportunityItem:
+    return AdminTPOOpportunityItem(
+        id=job.id,
+        tpo_profile_id=job.tpo_profile_id or uuid.UUID(int=0),
+        institution_name=job.tpo_profile.institution_name if job.tpo_profile else "Unknown",
+        officer_email=job.tpo_profile.official_email if job.tpo_profile else "unknown",
+        title=job.title,
+        company=job.company,
+        opportunity_type=job.opportunity_type,  # type: ignore[arg-type]
+        opportunity_status=job.opportunity_status,  # type: ignore[arg-type]
+        location=job.location,
+        deadline_at=job.expires_at,
+        created_at=job.created_at,
+    )
+
+
+def list_admin_tpo_opportunities(
+    db: Session, *, opportunity_status: str | None = None
+) -> list[AdminTPOOpportunityItem]:
+    stmt = (
+        select(Job)
+        .options(joinedload(Job.tpo_profile))
+        .where(Job.tpo_profile_id.is_not(None))
+        .order_by(Job.created_at.desc())
+    )
+    if opportunity_status and opportunity_status.strip():
+        stmt = stmt.where(Job.opportunity_status == opportunity_status.strip())
+    rows = list(db.scalars(stmt).all())
+    return [_to_admin_tpo_opp(row) for row in rows]
+
+
+def moderate_admin_tpo_opportunity(
+    db: Session,
+    actor: User,
+    opportunity_id: uuid.UUID,
+    payload: AdminTPOOpportunityModerate,
+    *,
+    client_ip: str | None = None,
+) -> AdminTPOOpportunityItem:
+    job = db.scalar(
+        select(Job)
+        .options(joinedload(Job.tpo_profile))
+        .where(Job.id == opportunity_id, Job.tpo_profile_id.is_not(None))
+    )
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="TPO opportunity not found"
+        )
+    previous = job.opportunity_status
+    job.opportunity_status = payload.opportunity_status
+    job.is_active = payload.opportunity_status == "published"
+    if payload.opportunity_status == "published" and job.published_at is None:
+        job.published_at = datetime.now(UTC)
+
+    record_audit_log(
+        db,
+        actor=actor,
+        action="tpo_opportunity.moderated",
+        resource_type="tpo_opportunity",
+        resource_id=str(job.id),
+        changes={
+            "previous_status": previous,
+            "opportunity_status": payload.opportunity_status,
+            "reason": payload.reason,
+        },
+        client_ip=client_ip,
+    )
+    db.commit()
+    db.refresh(job)
+    return _to_admin_tpo_opp(job)
+
+
+def delete_admin_tpo_opportunity(
+    db: Session,
+    actor: User,
+    opportunity_id: uuid.UUID,
+    *,
+    client_ip: str | None = None,
+) -> None:
+    job = db.scalar(
+        select(Job).where(Job.id == opportunity_id, Job.tpo_profile_id.is_not(None))
+    )
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="TPO opportunity not found"
+        )
+    record_audit_log(
+        db,
+        actor=actor,
+        action="tpo_opportunity.admin_deleted",
+        resource_type="tpo_opportunity",
+        resource_id=str(job.id),
+        changes={"title": job.title, "company": job.company},
+        client_ip=client_ip,
+    )
+    db.delete(job)
+    db.commit()

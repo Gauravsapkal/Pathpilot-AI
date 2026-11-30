@@ -96,6 +96,32 @@ class Job(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
     is_active: Mapped[bool] = mapped_column(Boolean, index=True, nullable=False, default=True)
+    tpo_profile_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tpo_profiles.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    opportunity_status: Mapped[str] = mapped_column(
+        String(20), index=True, nullable=False, default="published"
+    )
+    opportunity_type: Mapped[str] = mapped_column(
+        String(30), index=True, nullable=False, default="full_time"
+    )
+    company_logo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    responsibilities: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preferred_skills: Mapped[list[str]] = mapped_column(JSONVariant, nullable=False, default=list)
+    eligibility_criteria: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+    compensation_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    application_open_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    contact_info: Mapped[str | None] = mapped_column(Text, nullable=True)
+    additional_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    external_apply_clicks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -104,6 +130,7 @@ class Job(Base):
     )
 
     source = relationship("JobSource", back_populates="jobs")
+    tpo_profile = relationship("TPOProfile", back_populates="opportunities")
 
 
 class JobSyncLog(Base):

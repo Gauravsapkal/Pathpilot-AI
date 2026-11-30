@@ -103,7 +103,7 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 ---
 
 ## Upgrade Phase A & B — Inspection, TPO Role, Authentication & Admin Approval
-**Status:** Complete (Awaiting User Approval for Phase C — TPO Dashboard & Opportunity Management)  
+**Status:** Complete (Superseded by Phase C below)  
 **Date:** 2026-11-30
 
 ### 1. Files Created / Modified
@@ -134,4 +134,27 @@ docker compose exec -T postgres sh -c "pg_dump -U pathpilot -d pathpilot --forma
 - *Note:* Full Docker Compose stack E2E ([phase-b-tpo-auth.spec.ts](file:///e:/GitHub%20Projects/PathpailotAi/frontend/tests/phase-b-tpo-auth.spec.ts)) and live PostgreSQL `alembic upgrade head` remain pending until Docker Desktop is running.
 
 ### 4. Next Action
-- **Awaiting user approval to start Phase C — TPO Dashboard and Opportunity Management.**
+- **Completed Phase C — TPO Dashboard and Opportunity Management.**
+
+---
+
+### Upgrade Phase C — TPO Dashboard & Opportunity Management
+
+**Status:** Complete (Awaiting User Approval for Phase D — Student-Side Opportunity Integration)
+
+#### Key Deliverables
+
+- **Database & Migration (`0011_phase_c_tpo_opportunities`):**
+  - Extended `jobs` (`Job`) with `tpo_profile_id` FK (`fk_jobs_tpo_profile_id_tpo_profiles`), `opportunity_status` (`draft`, `published`, `closed`, `expired`), `opportunity_type` (`full_time`, `internship`, `part_time`, `apprenticeship`, `graduate_trainee`, `placement_drive`), `company_logo_url`, `responsibilities`, `preferred_skills`, `eligibility_criteria` (JSONB), `compensation_label`, `application_open_at`, `contact_info`, `additional_instructions`, `external_apply_clicks`, and `published_at`.
+  - Verified PostgreSQL DDL via `alembic upgrade 0010_phase_b_tpo_auth:0011_phase_c_tpo_opportunities --sql`.
+- **Backend TPO Dashboard, Opportunity CRUD, Auto-Expiry & Admin Moderation:**
+  - `tpo_opportunity_service.py` & `/api/v1/tpo/dashboard` + `/api/v1/tpo/opportunities*` supporting strict ownership checks, approval gating (`require_approved_tpo`), URL/salary/deadline validation (`_validate_public_http_url`), and Draft -> Review -> Publish -> Close -> Delete lifecycle.
+  - Added automatic deadline expiry in Celery Beat (`expire_tpo_opportunities_task` every 900s) and read-time guard (`expire_overdue_tpo_opportunities` across TPO and student job queries) so expired/draft/closed listings stay invisible to students.
+  - Added Admin moderation endpoints (`GET /api/v1/admin/tpo-opportunities`, `PATCH /api/v1/admin/tpo-opportunities/{id}/moderate`, `DELETE /api/v1/admin/tpo-opportunities/{id}`) with immutable `audit_logs`.
+- **Frontend TPO Portal & Admin Moderation UI:**
+  - Upgraded `TpoDashboardPage.tsx` with real-DB KPI cards, `TpoPerformanceBarChart` (Recharts), recent activity timeline, filterable Opportunities table, `TpoOpportunityModal.tsx` (covering all 6 opportunity types, eligibility criteria, skills, work mode, salary/stipend, dates, external URL, draft vs immediate publish), and delete confirmation modal.
+  - Added `AdminTpoOpportunitiesCard.tsx` under the Admin `TPO Approvals` tab for cross-institution opportunity moderation and audited removal.
+- **Verification Results:**
+  - Backend: `ruff check .` (All checks passed), `mypy app` (Success: no issues found in 96 source files), `pytest -v` (`37 passed`), `alembic upgrade ... --sql` (exit 0).
+  - Frontend: `npm run lint` (`0` errors), `npm run typecheck` (`0` errors), `npm run build` (`vite build` succeeded cleanly), Playwright Chromium route & modal check against Vite dist (`PLAYWRIGHT_PHASE_C_UI_OK`, `0` console/page errors), plus added `frontend/tests/phase-c-tpo-opportunities.spec.ts` (live Docker Compose E2E suite skipped while `com.docker.service` is stopped).
+- **Awaiting user approval to start Phase D — Student-Side Opportunity Integration & Eligibility Notifications.**
