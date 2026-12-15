@@ -38,6 +38,7 @@ class AIConversation(Base):
         Uuid(as_uuid=True), ForeignKey("careers.id", ondelete="SET NULL"), nullable=True
     )
     used_profile_context: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

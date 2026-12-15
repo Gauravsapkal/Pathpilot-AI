@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Archive,
+  ArchiveRestore,
   Bot,
   Check,
   Copy,
@@ -9,6 +11,7 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import * as React from "react";
 import { Link } from "react-router-dom";
@@ -20,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { ApiError, apiRequest, fetchWithAuth } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -43,6 +47,7 @@ interface AIConversationSummary {
   career_id: string | null;
   career_title: string | null;
   used_profile_context: boolean;
+  is_archived: boolean;
   active_provider_mode: string;
   created_at: string;
   updated_at: string;
@@ -80,6 +85,10 @@ export function AssistantPage() {
   const [streamingPendingUser, setStreamingPendingUser] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [showMobileThreads, setShowMobileThreads] = React.useState(false);
+  const [threadTab, setThreadTab] = React.useState<"active" | "archived">("active");
+  const [confirmDeleteConv, setConfirmDeleteConv] = React.useState<AIConversationSummary | null>(
+    null
+  );
 
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
   const composerRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -101,8 +110,23 @@ export function AssistantPage() {
   });
   const aiStatus = aiStatusQuery.data?.data;
 
-  const conversations = conversationsQuery.data?.data ?? [];
-  const activeId = selectedConvId ?? conversations[0]?.id ?? null;
+  const conversations = React.useMemo(
+    () => conversationsQuery.data?.data ?? [],
+    [conversationsQuery.data?.data]
+  );
+  const activeThreads = React.useMemo(
+    () => conversations.filter((c) => !c.is_archived),
+    [conversations]
+  );
+  const archivedThreads = React.useMemo(
+    () => conversations.filter((c) => c.is_archived),
+    [conversations]
+  );
+  const visibleThreads = threadTab === "archived" ? archivedThreads : activeThreads;
+  const activeId =
+    selectedConvId && visibleThreads.some((c) => c.id === selectedConvId)
+      ? selectedConvId
+      : (visibleThreads[0]?.id ?? null);
 
   const detailQuery = useQuery({
     queryKey: ["ai-conversation", activeId],
@@ -140,10 +164,39 @@ export function AssistantPage() {
         }),
       }),
     onSuccess: (res) => {
+      setThreadTab("active");
       setSelectedConvId(res.data.id);
       setNewTitle("");
       setShowMobileThreads(false);
       void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+    },
+  });
+
+  const archiveConvMutation = useMutation({
+    mutationFn: ({ convId, isArchived }: { convId: string; isArchived: boolean }) =>
+      apiRequest<AIConversationSummary>(`/ai/conversations/${convId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_archived: isArchived }),
+      }),
+    onSuccess: (_res, vars) => {
+      if (selectedConvId === vars.convId) {
+        setSelectedConvId(null);
+      }
+      void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+      void queryClient.invalidateQueries({ queryKey: ["ai-conversation", vars.convId] });
+    },
+  });
+
+  const deleteConvMutation = useMutation({
+    mutationFn: (convId: string) =>
+      apiRequest<void>(`/ai/conversations/${convId}`, { method: "DELETE" }),
+    onSuccess: (_res, convId) => {
+      if (selectedConvId === convId) {
+        setSelectedConvId(null);
+      }
+      setConfirmDeleteConv(null);
+      void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+      queryClient.removeQueries({ queryKey: ["ai-conversation", convId] });
     },
   });
 
@@ -346,62 +399,148 @@ export function AssistantPage() {
             </div>
 
             <div className="sidebar-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5">
-              <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Your Threads ({conversations.length})
-              </p>
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-muted/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThreadTab("active");
+                    setSelectedConvId(null);
+                  }}
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-semibold transition",
+                    threadTab === "active"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Active ({activeThreads.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setThreadTab("archived");
+                    setSelectedConvId(null);
+                  }}
+                  className={cn(
+                    "rounded-lg px-2 py-1 text-[11px] font-semibold transition",
+                    threadTab === "archived"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Archived ({archivedThreads.length})
+                </button>
+              </div>
               {conversationsQuery.isPending ? (
                 <div className="p-2">
                   <LoadingState rows={3} />
                 </div>
-              ) : conversations.length === 0 ? (
+              ) : visibleThreads.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border/70 p-3 text-xs text-muted-foreground">
-                  No chats yet. Ask a question on the right or click New above to begin.
+                  {threadTab === "archived"
+                    ? "No archived conversations yet."
+                    : "No active chats yet. Ask a question on the right or click New above to begin."}
                 </p>
               ) : (
-                conversations.map((conv) => {
+                visibleThreads.map((conv) => {
                   const isActive = activeId === conv.id;
                   return (
-                    <button
+                    <div
                       key={conv.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedConvId(conv.id);
-                        setShowMobileThreads(false);
-                      }}
                       className={cn(
-                        "w-full rounded-xl border px-3 py-2.5 text-left transition-all duration-150",
+                        "group flex items-start gap-1 rounded-xl border px-2.5 py-2 transition-all duration-150",
                         isActive
                           ? "border-primary/45 bg-primary/10 text-foreground shadow-sm ring-1 ring-primary/20 dark:bg-primary/20"
                           : "border-transparent bg-transparent text-foreground/90 hover:border-border/60 hover:bg-muted/50"
                       )}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13px] font-semibold text-foreground">
-                          {conv.title}
-                        </span>
-                        <span
-                          className={cn(
-                            "h-2 w-2 shrink-0 rounded-full",
-                            conv.active_provider_mode === "gemini"
-                              ? "bg-emerald-500"
-                              : "bg-amber-500"
-                          )}
-                          title={
-                            conv.active_provider_mode === "gemini"
-                              ? "Gemini enabled"
-                              : "Rules Demo"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedConvId(conv.id);
+                          setShowMobileThreads(false);
+                        }}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "h-2 w-2 shrink-0 rounded-full",
+                              conv.active_provider_mode === "gemini"
+                                ? "bg-emerald-500"
+                                : "bg-amber-500"
+                            )}
+                            title={
+                              conv.active_provider_mode === "gemini"
+                                ? "Gemini enabled"
+                                : "Rules Demo"
+                            }
+                          />
+                          <span className="truncate text-[13px] font-semibold text-foreground">
+                            {conv.title}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 pl-4 text-[11px] text-muted-foreground">
+                          <span className="truncate">{conv.career_title ?? "General guidance"}</span>
+                          <span className="shrink-0 uppercase tracking-wider opacity-75">
+                            {conv.active_provider_mode === "rules_demo"
+                              ? "demo"
+                              : conv.active_provider_mode}
+                          </span>
+                        </div>
+                      </button>
+
+                      <div
+                        className={cn(
+                          "flex shrink-0 items-center gap-0.5 transition-opacity",
+                          isActive
+                            ? "opacity-100"
+                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                        )}
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                          aria-label={
+                            conv.is_archived
+                              ? `Unarchive chat ${conv.title}`
+                              : `Archive chat ${conv.title}`
                           }
-                        />
+                          title={conv.is_archived ? "Restore chat" : "Archive chat"}
+                          disabled={archiveConvMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            archiveConvMutation.mutate({
+                              convId: conv.id,
+                              isArchived: !conv.is_archived,
+                            });
+                          }}
+                        >
+                          {conv.is_archived ? (
+                            <ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+                          aria-label={`Delete chat ${conv.title}`}
+                          title="Delete chat"
+                          disabled={deleteConvMutation.isPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmDeleteConv(conv);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
                       </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                        <span className="truncate">{conv.career_title ?? "General guidance"}</span>
-                        <span className="shrink-0 uppercase tracking-wider opacity-75">
-                          {conv.active_provider_mode === "rules_demo"
-                            ? "demo"
-                            : conv.active_provider_mode}
-                        </span>
-                      </div>
-                    </button>
+                    </div>
                   );
                 })
               )}
@@ -429,9 +568,48 @@ export function AssistantPage() {
               </div>
               <div className="flex items-center gap-2">
                 {activeDetail ? (
-                  <Badge variant={activeDetail.used_profile_context ? "success" : "demo"}>
-                    {activeDetail.used_profile_context ? "Context Active" : "No PII Shared"}
-                  </Badge>
+                  <>
+                    <Badge variant={activeDetail.used_profile_context ? "success" : "demo"}>
+                      {activeDetail.used_profile_context ? "Context Active" : "No PII Shared"}
+                    </Badge>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground"
+                      aria-label={
+                        activeDetail.is_archived
+                          ? "Unarchive active conversation"
+                          : "Archive active conversation"
+                      }
+                      title={activeDetail.is_archived ? "Restore from archive" : "Archive chat"}
+                      disabled={archiveConvMutation.isPending}
+                      onClick={() =>
+                        archiveConvMutation.mutate({
+                          convId: activeDetail.id,
+                          isArchived: !activeDetail.is_archived,
+                        })
+                      }
+                    >
+                      {activeDetail.is_archived ? (
+                        <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Archive className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+                      aria-label="Delete active conversation"
+                      title="Delete chat"
+                      disabled={deleteConvMutation.isPending}
+                      onClick={() => setConfirmDeleteConv(activeDetail)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </>
                 ) : null}
                 <Badge variant={isGeminiLive ? "purple" : "secondary"}>
                   {isGeminiLive ? "Gemini Live" : "Rules Mode"}
@@ -630,6 +808,41 @@ export function AssistantPage() {
           </section>
         </div>
       </div>
+
+      <Modal
+        open={Boolean(confirmDeleteConv)}
+        onClose={() => setConfirmDeleteConv(null)}
+        title="Delete Conversation?"
+        description="This permanently deletes this conversation thread and all of its messages. This action cannot be undone."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDeleteConv(null)}
+              disabled={deleteConvMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={deleteConvMutation.isPending || !confirmDeleteConv}
+              onClick={() => {
+                if (confirmDeleteConv) {
+                  deleteConvMutation.mutate(confirmDeleteConv.id);
+                }
+              }}
+            >
+              {deleteConvMutation.isPending ? "Deleting..." : "Delete Chat"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-sm font-medium text-foreground">
+          {confirmDeleteConv?.title}
+        </p>
+      </Modal>
     </AppShell>
   );
 }

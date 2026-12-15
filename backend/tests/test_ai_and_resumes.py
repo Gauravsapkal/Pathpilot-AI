@@ -186,6 +186,46 @@ def test_ai_assistant_consent_gate_pii_minimization_fallback_and_ownership(
         ).status_code
         == 403
     )
+    assert (
+        client.patch(
+            f"/api/v1/ai/conversations/{conv_id}",
+            headers=headers_b,
+            json={"is_archived": True},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/ai/conversations/{conv_id}", headers=headers_b).status_code == 403
+    )
+
+    # Owner archive, filter, unarchive, and delete conversation
+    arch_res = client.patch(
+        f"/api/v1/ai/conversations/{conv_id}",
+        headers=headers_a,
+        json={"is_archived": True},
+    )
+    assert arch_res.status_code == 200
+    assert arch_res.json()["data"]["is_archived"] is True
+
+    archived_list = client.get("/api/v1/ai/conversations?archived=true", headers=headers_a)
+    assert archived_list.status_code == 200
+    assert len(archived_list.json()["data"]) == 1
+
+    active_list = client.get("/api/v1/ai/conversations?archived=false", headers=headers_a)
+    assert active_list.status_code == 200
+    assert len(active_list.json()["data"]) == 0
+
+    unarch_res = client.patch(
+        f"/api/v1/ai/conversations/{conv_id}",
+        headers=headers_a,
+        json={"is_archived": False},
+    )
+    assert unarch_res.status_code == 200
+    assert unarch_res.json()["data"]["is_archived"] is False
+
+    del_res = client.delete(f"/api/v1/ai/conversations/{conv_id}", headers=headers_a)
+    assert del_res.status_code == 204
+    assert len(client.get("/api/v1/ai/conversations", headers=headers_a).json()["data"]) == 0
     get_settings.cache_clear()
 
 

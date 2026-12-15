@@ -22,6 +22,7 @@ from app.schemas.ai import (
     AIConversationSummary,
     AIMessageRead,
     ConversationCreateRequest,
+    ConversationUpdateRequest,
     SendMessageResult,
 )
 from app.services.career_seed import ensure_default_careers
@@ -104,6 +105,7 @@ def _serialize_conversation_summary(
         career_id=conv.career_id,
         career_title=conv.career.title if conv.career else None,
         used_profile_context=conv.used_profile_context,
+        is_archived=bool(conv.is_archived),
         active_provider_mode=resolve_active_provider_label(user.ai_data_consent),
         created_at=conv.created_at,
         updated_at=conv.updated_at,
@@ -132,17 +134,56 @@ def create_conversation(
     return _serialize_conversation_summary(loaded, user)
 
 
-def list_conversations(db: Session, user: User) -> list[AIConversationSummary]:
+def list_conversations(
+    db: Session,
+    user: User,
+    *,
+    archived: bool | None = None,
+) -> list[AIConversationSummary]:
     """List AI conversations belonging strictly to the authenticated student."""
-    rows = list(
-        db.scalars(
-            select(AIConversation)
-            .options(joinedload(AIConversation.career))
-            .where(AIConversation.user_id == user.id)
-            .order_by(AIConversation.updated_at.desc())
-        ).all()
+    stmt = (
+        select(AIConversation)
+        .options(joinedload(AIConversation.career))
+        .where(AIConversation.user_id == user.id)
     )
+    if archived is not None:
+        stmt = stmt.where(AIConversation.is_archived.is_(archived))
+    rows = list(db.scalars(stmt.order_by(AIConversation.updated_at.desc())).all())
     return [_serialize_conversation_summary(row, user) for row in rows]
+
+
+def update_conversation(
+    db: Session,
+    user: User,
+    conversation_id: uuid.UUID,
+    payload: ConversationUpdateRequest,
+) -> AIConversationSummary:
+    """Update thread title or archive status for an owned AI conversation."""
+    conv = _get_owned_conversation(db, user, conversation_id)
+    if payload.title is not None:
+        cleaned = payload.title.strip()
+        if not cleaned:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Conversation title cannot be blank",
+            )
+        conv.title = cleaned
+    if payload.is_archived is not None:
+        conv.is_archived = payload.is_archived
+    db.commit()
+    db.refresh(conv)
+    return _serialize_conversation_summary(conv, user)
+
+
+def delete_conversation(
+    db: Session,
+    user: User,
+    conversation_id: uuid.UUID,
+) -> None:
+    """Permanently delete an owned AI conversation and its messages."""
+    conv = _get_owned_conversation(db, user, conversation_id)
+    db.delete(conv)
+    db.commit()
 
 
 def _get_owned_conversation(

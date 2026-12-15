@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.schemas.ai import (
     ConversationCreateRequest,
     ConversationCreateResponse,
     ConversationListResponse,
+    ConversationUpdateRequest,
     MessageCreateRequest,
     MessageListResponse,
     ResumeAnalysisListResponse,
@@ -71,12 +72,43 @@ def create_conversation(
 )
 def list_conversations(
     request: Request,
+    archived: bool | None = Query(default=None),
     current_user: User = Depends(require_verified_user),
     db: Session = Depends(get_db),
 ) -> ConversationListResponse:
     """List the student's AI Career Assistant conversations."""
-    items = ai_service.list_conversations(db, current_user)
+    items = ai_service.list_conversations(db, current_user, archived=archived)
     return ConversationListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.patch(
+    "/ai/conversations/{conversation_id}",
+    response_model=ConversationCreateResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_conversation(
+    conversation_id: uuid.UUID,
+    payload: ConversationUpdateRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> ConversationCreateResponse:
+    """Archive, unarchive, or rename an owned AI Career Assistant conversation."""
+    conv = ai_service.update_conversation(db, current_user, conversation_id, payload)
+    return ConversationCreateResponse(data=conv, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.delete(
+    "/ai/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_conversation(
+    conversation_id: uuid.UUID,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Permanently delete an owned AI Career Assistant conversation and its messages."""
+    ai_service.delete_conversation(db, current_user, conversation_id)
 
 
 @router.get(

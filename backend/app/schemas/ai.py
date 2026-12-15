@@ -14,6 +14,11 @@ class ConversationCreateRequest(BaseModel):
     )
 
 
+class ConversationUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=180)
+    is_archived: bool | None = None
+
+
 class MessageCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=2500)
 
@@ -35,6 +40,7 @@ class AIConversationSummary(BaseModel):
     career_id: uuid.UUID | None = None
     career_title: str | None = None
     used_profile_context: bool
+    is_archived: bool = False
     active_provider_mode: str
     created_at: datetime
     updated_at: datetime
