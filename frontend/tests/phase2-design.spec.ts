@@ -73,7 +73,7 @@ test.describe("Phase 2 Design System & Protected Route Guards", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/careers");
 
-    const sidebar = page.getByRole("complementary", { name: /Primary sidebar/i });
+    const sidebar = page.getByTestId("desktop-sidebar");
     await expect(sidebar).toBeVisible();
 
     const initialBox = await sidebar.boundingBox();

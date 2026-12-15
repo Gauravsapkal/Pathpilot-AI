@@ -276,6 +276,7 @@ export function Sidebar({
   return (
     <>
       <aside
+        data-testid="desktop-sidebar"
         aria-label="Primary sidebar"
         aria-hidden={desktopHidden}
         className={cn(
