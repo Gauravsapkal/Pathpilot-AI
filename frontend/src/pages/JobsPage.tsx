@@ -43,6 +43,44 @@ type ApplicationStatus =
   | "rejected"
   | "withdrawn";
 
+type CampusApplicationStatus =
+  | "applied"
+  | "shortlisted"
+  | "round_1"
+  | "round_2"
+  | "hr"
+  | "offered"
+  | "rejected"
+  | "withdrawn";
+
+interface PublicPlacementRound {
+  id: string;
+  round_number: number;
+  round_type: string;
+  title: string;
+  description: string | null;
+  scheduled_at: string | null;
+  venue: string | null;
+  meeting_link: string | null;
+  instructions: string | null;
+  is_completed: boolean;
+}
+
+interface CampusApplicationItem {
+  id: string;
+  job_id: string;
+  job_title: string;
+  company: string;
+  location: string;
+  institution_name: string;
+  opportunity_type: string;
+  status: CampusApplicationStatus;
+  cover_note: string | null;
+  tpo_notes: string | null;
+  applied_at: string;
+  updated_at: string;
+}
+
 interface JobSourceStatus {
   provider_key: string;
   display_name: string;
@@ -73,6 +111,7 @@ interface JobSummary {
   deadline_at?: string | null;
   last_verified_at: string;
   apply_url: string;
+  accept_portal_applications?: boolean;
   is_tpo_posted?: boolean;
   posted_by_institution?: string | null;
   opportunity_type?: string | null;
@@ -83,6 +122,8 @@ interface JobSummary {
   matched_skills: string[];
   is_saved: boolean;
   application_status: ApplicationStatus | null;
+  campus_application_status?: CampusApplicationStatus | null;
+  campus_application_id?: string | null;
   external_clicked_at?: string | null;
 }
 
@@ -101,6 +142,7 @@ interface JobDetail extends JobSummary {
     match_reasons: string[];
     methodology_note: string;
   };
+  placement_rounds?: PublicPlacementRound[];
 }
 
 interface JobSearchPage {
@@ -359,6 +401,7 @@ function LiveJobsWorkspace() {
   const [selectedJobId, setSelectedJobId] = React.useState<string | null>(null);
   const [trackerStatus, setTrackerStatus] = React.useState<ApplicationStatus>("applied");
   const [trackerNotes, setTrackerNotes] = React.useState("");
+  const [campusCoverNote, setCampusCoverNote] = React.useState("");
 
   const [alertKeywords, setAlertKeywords] = React.useState("");
   const [alertLocation, setAlertLocation] = React.useState("");
@@ -424,6 +467,11 @@ function LiveJobsWorkspace() {
   const applicationsQuery = useQuery({
     queryKey: ["applications-me"],
     queryFn: () => apiRequest<JobApplicationItem[]>("/applications/me"),
+  });
+
+  const campusAppsQuery = useQuery({
+    queryKey: ["campus-applications-me"],
+    queryFn: () => apiRequest<CampusApplicationItem[]>("/campus-applications/me"),
   });
 
   const alertsQuery = useQuery({
@@ -545,9 +593,38 @@ function LiveJobsWorkspace() {
     },
   });
 
+  const campusApplyMutation = useMutation({
+    mutationFn: ({ jobId, coverNote }: { jobId: string; coverNote?: string }) =>
+      apiRequest<CampusApplicationItem>(`/jobs/${jobId}/campus-apply`, {
+        method: "POST",
+        body: JSON.stringify({ cover_note: coverNote?.trim() || null }),
+      }),
+    onSuccess: (_res, vars) => {
+      setCampusCoverNote("");
+      void queryClient.invalidateQueries({ queryKey: ["campus-applications-me"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail", vars.jobId] });
+    },
+  });
+
+  const campusWithdrawMutation = useMutation({
+    mutationFn: (jobId: string) =>
+      apiRequest<CampusApplicationItem>(`/jobs/${jobId}/my-application`, {
+        method: "DELETE",
+      }),
+    onSuccess: (_res, jobId) => {
+      void queryClient.invalidateQueries({ queryKey: ["campus-applications-me"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
+      void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
+      void queryClient.invalidateQueries({ queryKey: ["job-detail", jobId] });
+    },
+  });
+
   const searchPage = jobsQuery.data?.data;
   const savedJobs = savedQuery.data?.data ?? [];
   const applications = applicationsQuery.data?.data ?? [];
+  const campusApplications = campusAppsQuery.data?.data ?? [];
   const alerts = alertsQuery.data?.data ?? [];
 
   const renderJobCard = (job: JobSummary) => (
@@ -573,7 +650,11 @@ function LiveJobsWorkspace() {
             ) : job.is_eligible === false ? (
               <Badge variant="warning">Check Eligibility</Badge>
             ) : null}
-            {job.application_status ? (
+            {job.campus_application_status ? (
+              <Badge variant="success" className="capitalize">
+                Campus: {job.campus_application_status.replace(/_/g, " ")}
+              </Badge>
+            ) : job.application_status ? (
               <Badge variant="success" className="capitalize">
                 Status: {job.application_status}
               </Badge>
@@ -631,18 +712,22 @@ function LiveJobsWorkspace() {
             )}
           </Button>
           <Button type="button" size="sm" onClick={() => setSelectedJobId(job.id)}>
-            Inspect & Track
+            {job.accept_portal_applications && !job.campus_application_status
+              ? "Inspect & Apply"
+              : "Inspect & Track"}
           </Button>
-          <a
-            href={job.apply_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => externalClickMutation.mutate(job.id)}
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
-          >
-            Apply Now
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+          {job.apply_url ? (
+            <a
+              href={job.apply_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => externalClickMutation.mutate(job.id)}
+              className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              Apply Now
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          ) : null}
         </div>
       </CardHeader>
 
@@ -697,7 +782,11 @@ function LiveJobsWorkspace() {
         items={[
           { id: "discover", label: "Discover Jobs", count: searchPage?.total ?? 0 },
           { id: "saved", label: "Saved Jobs", count: savedJobs.length },
-          { id: "applications", label: "Applications", count: applications.length },
+          {
+            id: "applications",
+            label: "Applications",
+            count: applications.length + campusApplications.length,
+          },
           { id: "alerts", label: "Job Alerts", count: alerts.length },
         ]}
       />
@@ -975,72 +1064,144 @@ function LiveJobsWorkspace() {
       ) : null}
 
       {activeTab === "applications" ? (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-            <strong>Self-Reported Application Tracker:</strong> Track your progress manually after
-            applying via external employer or provider links. PathPilot AI does not automatically
-            submit or verify third-party applications.
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-display text-base font-bold text-foreground">
+                Campus Placement Applications ({campusApplications.length})
+              </h3>
+              <Badge variant="purple">Formal In-Portal Submissions</Badge>
+            </div>
+            {campusAppsQuery.isPending ? (
+              <LoadingState rows={2} />
+            ) : campusApplications.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+                No direct campus applications submitted yet. Filter by &ldquo;Posted by TPO Only&rdquo;
+                to find drives accepting PathPilot Profile applications.
+              </div>
+            ) : (
+              campusApplications.map((capp) => (
+                <Card key={capp.id}>
+                  <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="purple">Posted by TPO</Badge>
+                        <Badge variant="success" className="capitalize">
+                          Stage: {capp.status.replace(/_/g, " ")}
+                        </Badge>
+                      </div>
+                      <CardTitle className="mt-1.5 text-base">{capp.job_title}</CardTitle>
+                      <CardDescription>
+                        {capp.company} · {capp.institution_name} · Applied{" "}
+                        {new Date(capp.applied_at).toLocaleDateString()}
+                      </CardDescription>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedJobId(capp.job_id)}
+                      >
+                        View Rounds &amp; Details
+                      </Button>
+                      {capp.status !== "withdrawn" &&
+                      capp.status !== "rejected" &&
+                      capp.status !== "offered" ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={campusWithdrawMutation.isPending}
+                          onClick={() => campusWithdrawMutation.mutate(capp.job_id)}
+                        >
+                          Withdraw
+                        </Button>
+                      ) : null}
+                    </div>
+                  </CardHeader>
+                  {capp.tpo_notes ? (
+                    <CardContent className="pt-0 text-xs text-muted-foreground">
+                      <strong>TPO Note:</strong> {capp.tpo_notes}
+                    </CardContent>
+                  ) : null}
+                </Card>
+              ))
+            )}
           </div>
 
-          {applicationsQuery.isPending ? (
-            <LoadingState rows={3} />
-          ) : applications.length === 0 ? (
-            <EmptyState
-              icon={<ClipboardCheck className="h-6 w-6" aria-hidden="true" />}
-              title="No tracked applications yet"
-              description="Open any job card and choose Inspect & Track to log your application status and interview notes."
-              actionLabel="Discover Jobs"
-              onAction={() => handleTabChange("discover")}
-            />
-          ) : (
-            applications.map((app) => (
-              <Card key={app.id}>
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <CardTitle className="text-base">{app.job_title}</CardTitle>
-                    <CardDescription>
-                      {app.company} · {app.location} · {app.source_name}
-                    </CardDescription>
-                  </div>
+          <div className="space-y-4">
+            <h3 className="font-display text-base font-bold text-foreground">
+              Self-Reported External Applications ({applications.length})
+            </h3>
+            <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+              <strong>Self-Reported Application Tracker:</strong> Track your progress manually after
+              applying via external employer or provider links. PathPilot AI does not automatically
+              submit or verify third-party applications.
+            </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      aria-label={`Application status for ${app.job_title}`}
-                      value={app.status}
-                      disabled={updateAppMutation.isPending}
-                      onChange={(e) =>
-                        updateAppMutation.mutate({
-                          applicationId: app.id,
-                          status: e.target.value as ApplicationStatus,
-                        })
-                      }
-                      className="w-40"
-                    >
-                      {APP_STATUS_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </Select>
-                    <a
-                      href={app.apply_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
-                    >
-                      External Posting
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  </div>
-                </CardHeader>
-                {app.notes ? (
-                  <CardContent className="pt-0 text-sm text-muted-foreground">
-                    <strong>Notes:</strong> {app.notes}
-                  </CardContent>
-                ) : null}
-              </Card>
-            ))
-          )}
+            {applicationsQuery.isPending ? (
+              <LoadingState rows={3} />
+            ) : applications.length === 0 ? (
+              <EmptyState
+                icon={<ClipboardCheck className="h-6 w-6" aria-hidden="true" />}
+                title="No tracked external applications yet"
+                description="Open any external job card and choose Inspect & Track to log your application status and interview notes."
+                actionLabel="Discover Jobs"
+                onAction={() => handleTabChange("discover")}
+              />
+            ) : (
+              applications.map((app) => (
+                <Card key={app.id}>
+                  <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <CardTitle className="text-base">{app.job_title}</CardTitle>
+                      <CardDescription>
+                        {app.company} · {app.location} · {app.source_name}
+                      </CardDescription>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        aria-label={`Application status for ${app.job_title}`}
+                        value={app.status}
+                        disabled={updateAppMutation.isPending}
+                        onChange={(e) =>
+                          updateAppMutation.mutate({
+                            applicationId: app.id,
+                            status: e.target.value as ApplicationStatus,
+                          })
+                        }
+                        className="w-40"
+                      >
+                        {APP_STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </Select>
+                      {app.apply_url ? (
+                        <a
+                          href={app.apply_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted"
+                        >
+                          External Posting
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                      ) : null}
+                    </div>
+                  </CardHeader>
+                  {app.notes ? (
+                    <CardContent className="pt-0 text-sm text-muted-foreground">
+                      <strong>Notes:</strong> {app.notes}
+                    </CardContent>
+                  ) : null}
+                </Card>
+              ))
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -1270,6 +1431,121 @@ function LiveJobsWorkspace() {
               ) : null}
             </div>
 
+            {detailQuery.data.data.is_tpo_posted &&
+            detailQuery.data.data.placement_rounds &&
+            detailQuery.data.data.placement_rounds.length > 0 ? (
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2.5">
+                <h4 className="text-sm font-semibold text-foreground">
+                  Campus Hiring Rounds &amp; Schedule
+                </h4>
+                <ol className="space-y-2 text-xs">
+                  {detailQuery.data.data.placement_rounds.map((rnd) => (
+                    <li
+                      key={rnd.id}
+                      className="flex flex-col gap-1 rounded-lg border border-border/70 bg-card/70 px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">
+                          Round {rnd.round_number}: {rnd.title}
+                        </span>
+                        <Badge variant={rnd.is_completed ? "success" : "secondary"}>
+                          {rnd.is_completed ? "Completed" : rnd.round_type.replace(/_/g, " ")}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        {rnd.scheduled_at
+                          ? new Date(rnd.scheduled_at).toLocaleString()
+                          : "Date TBA"}
+                        {rnd.venue ? ` · Venue: ${rnd.venue}` : ""}
+                      </p>
+                      {rnd.instructions ? (
+                        <p className="text-muted-foreground">{rnd.instructions}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+
+            {detailQuery.data.data.is_tpo_posted &&
+            detailQuery.data.data.accept_portal_applications ? (
+              <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-2.5 dark:border-cyan-400/30 dark:bg-cyan-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-foreground">
+                    Apply Directly with PathPilot Profile
+                  </h4>
+                  {detailQuery.data.data.campus_application_status ? (
+                    <Badge variant="success" className="capitalize">
+                      Stage: {detailQuery.data.data.campus_application_status.replace(/_/g, " ")}
+                    </Badge>
+                  ) : (
+                    <Badge variant="purple">1-Click Campus Apply</Badge>
+                  )}
+                </div>
+
+                {detailQuery.data.data.campus_application_status ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <p className="text-muted-foreground">
+                      Your profile snapshot has been submitted to the placement cell.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={campusWithdrawMutation.isPending}
+                      onClick={() => campusWithdrawMutation.mutate(detailQuery.data!.data.id)}
+                    >
+                      {campusWithdrawMutation.isPending ? "Withdrawing..." : "Withdraw Application"}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {detailQuery.data.data.is_eligible === false ? (
+                      <p className="text-xs text-amber-800 dark:text-amber-300">
+                        You do not currently meet all academic eligibility criteria for this drive.
+                        Update your profile if your academic details changed.
+                      </p>
+                    ) : (
+                      <>
+                        <div>
+                          <Label htmlFor="campus-cover-note">Short Note to TPO / Recruiter (optional)</Label>
+                          <Input
+                            id="campus-cover-note"
+                            value={campusCoverNote}
+                            onChange={(e) => setCampusCoverNote(e.target.value)}
+                            placeholder="Relevant project, availability, or internship note..."
+                            className="mt-1"
+                          />
+                        </div>
+                        {campusApplyMutation.isError ? (
+                          <p className="text-xs text-red-700" role="alert">
+                            {campusApplyMutation.error instanceof ApiError
+                              ? campusApplyMutation.error.message
+                              : "Could not submit campus application."}
+                          </p>
+                        ) : null}
+                        <Button
+                          type="button"
+                          variant="accent"
+                          disabled={campusApplyMutation.isPending}
+                          onClick={() =>
+                            campusApplyMutation.mutate({
+                              jobId: detailQuery.data!.data.id,
+                              coverNote: campusCoverNote,
+                            })
+                          }
+                        >
+                          {campusApplyMutation.isPending
+                            ? "Submitting Application..."
+                            : "Apply with PathPilot Profile"}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
             <div className="rounded-xl border border-border p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-semibold text-foreground">Track Application</h4>
@@ -1312,17 +1588,23 @@ function LiveJobsWorkspace() {
               ) : null}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <a
-                  href={detailQuery.data.data.apply_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => externalClickMutation.mutate(detailQuery.data!.data.id)}
-                >
-                  <Button type="button" variant="outline">
-                    Open Original Posting
-                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </a>
+                {detailQuery.data.data.apply_url ? (
+                  <a
+                    href={detailQuery.data.data.apply_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => externalClickMutation.mutate(detailQuery.data!.data.id)}
+                  >
+                    <Button type="button" variant="outline">
+                      Open Original Posting
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </a>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Managed exclusively via PathPilot Campus Portal
+                  </span>
+                )}
 
                 <Button
                   type="button"

@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { ApiError, apiRequest } from "@/lib/api";
+import { ApiError, apiRequest, fetchWithAuth } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { type CareerSummary } from "@/pages/CareersPage";
@@ -56,6 +56,8 @@ export function AssistantPage() {
   const [careerSlug, setCareerSlug] = React.useState("data-analyst");
   const [selectedConvId, setSelectedConvId] = React.useState<string | null>(null);
   const [prompt, setPrompt] = React.useState("");
+  const [streamingContent, setStreamingContent] = React.useState("");
+  const [streamingPendingUser, setStreamingPendingUser] = React.useState<string | null>(null);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -92,15 +94,63 @@ export function AssistantPage() {
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: ({ convId, content }: { convId: string; content: string }) =>
-      apiRequest(`/ai/conversations/${convId}/messages`, {
+    mutationFn: async ({ convId, content }: { convId: string; content: string }) => {
+      setStreamingPendingUser(content);
+      setStreamingContent("");
+      const resp = await fetchWithAuth(`/ai/conversations/${convId}/messages/stream`, {
         method: "POST",
+        accept: "text/event-stream",
         body: JSON.stringify({ content }),
-      }),
+      });
+      if (!resp.ok || !resp.body) {
+        return apiRequest(`/ai/conversations/${convId}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ content }),
+        });
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+      while (!finished) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const evt of events) {
+          const line = evt.split("\n").find((l) => l.startsWith("data:"));
+          if (!line) continue;
+          const jsonText = line.slice(5).trim();
+          if (!jsonText) continue;
+          try {
+            const parsed = JSON.parse(jsonText) as {
+              type?: string;
+              delta?: string;
+            };
+            if (parsed.type === "chunk" && parsed.delta) {
+              setStreamingContent((prev) => prev + parsed.delta);
+            } else if (parsed.type === "done") {
+              finished = true;
+            }
+          } catch {
+            // Skip malformed SSE line
+          }
+        }
+      }
+      return null;
+    },
     onSuccess: (_res, vars) => {
       setPrompt("");
+      setStreamingContent("");
+      setStreamingPendingUser(null);
       void queryClient.invalidateQueries({ queryKey: ["ai-conversation", vars.convId] });
       void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
+    },
+    onError: () => {
+      setStreamingContent("");
+      setStreamingPendingUser(null);
     },
   });
 
@@ -321,6 +371,27 @@ export function AssistantPage() {
                       </div>
                     ))
                   )}
+                  {streamingPendingUser ? (
+                    <div className="ml-8 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-sm">
+                      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-foreground">You</span>
+                      </div>
+                      <p className="whitespace-pre-line leading-relaxed text-foreground">
+                        {streamingPendingUser}
+                      </p>
+                    </div>
+                  ) : null}
+                  {streamingPendingUser ? (
+                    <div className="mr-8 rounded-2xl border border-border bg-card p-3.5 text-sm">
+                      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-foreground">PathPilot Assistant</span>
+                        <Badge variant="purple">Streaming...</Badge>
+                      </div>
+                      <p className="whitespace-pre-line leading-relaxed text-foreground">
+                        {streamingContent || "Thinking..."}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
 
                 {sendMessageMutation.isError ? (

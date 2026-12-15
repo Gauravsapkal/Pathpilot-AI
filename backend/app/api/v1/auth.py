@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Cookie, Depends, Request, Response, status
+from typing import Literal
+
+from fastapi import APIRouter, Cookie, Depends, Query, Request, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.deps import verify_cookie_origin
+from app.core.deps import get_current_user, get_optional_user, verify_cookie_origin
 from app.core.rate_limit import rate_limit_dependency
 from app.db.session import get_db
+from app.models.auth import User
 from app.schemas.auth import (
     AuthSessionPayload,
     AuthSessionResponse,
@@ -18,7 +22,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.schemas.health import MetaInfo
-from app.services import auth_service
+from app.services import auth_service, oauth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -236,5 +240,104 @@ def reset_password(
     auth_service.reset_password(db, payload.token, payload.new_password)
     return MessageResponse(
         data=MessagePayload(message="Password updated successfully. Please sign in again."),
+        meta=MetaInfo(request_id=_req_id(request)),
+    )
+
+
+class OAuthExchangeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=2000)
+    state: str = Field(min_length=10, max_length=2000)
+    redirect_uri: str | None = Field(default=None, max_length=500)
+
+
+@router.get("/oauth/providers", status_code=status.HTTP_200_OK)
+def get_oauth_providers(request: Request) -> dict[str, object]:
+    """Report which social OAuth providers are configured on this server."""
+    return {
+        "data": oauth_service.get_oauth_providers_status(),
+        "meta": MetaInfo(request_id=_req_id(request)),
+    }
+
+
+@router.get("/oauth/connections", status_code=status.HTTP_200_OK)
+def list_my_oauth_connections(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """List external OAuth accounts connected to the signed-in user."""
+    items = oauth_service.list_user_connections(db, current_user)
+    return {"data": items, "meta": MetaInfo(request_id=_req_id(request))}
+
+
+@router.get("/oauth/{provider}", status_code=status.HTTP_200_OK)
+def start_oauth_authorize(
+    provider: Literal["github", "google"],
+    request: Request,
+    redirect_uri: str | None = Query(default=None, max_length=500),
+    link_account: bool = Query(default=False),
+    optional_user: User | None = Depends(get_optional_user),
+) -> dict[str, object]:
+    """Generate signed OAuth authorization URL for GitHub or Google sign-in/linking."""
+    link_uid = optional_user.id if (link_account and optional_user is not None) else None
+    data = oauth_service.build_authorize_url(
+        provider, redirect_uri=redirect_uri, link_user_id=link_uid
+    )
+    return {"data": data, "meta": MetaInfo(request_id=_req_id(request))}
+
+
+@router.post(
+    "/oauth/{provider}/exchange",
+    response_model=AuthSessionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def exchange_oauth_code(
+    provider: Literal["github", "google"],
+    payload: OAuthExchangeRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> AuthSessionResponse:
+    """Exchange OAuth authorization code + CSRF state and issue PathPilot session tokens."""
+    user = oauth_service.exchange_oauth_code(
+        db,
+        provider,
+        code=payload.code,
+        state=payload.state,
+        redirect_uri=payload.redirect_uri,
+    )
+    client_ip = request.client.host if request.client else None
+    access_token, raw_refresh, expires_in = auth_service.issue_session_tokens(
+        db=db,
+        user=user,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=client_ip,
+    )
+    _set_refresh_cookie(response, raw_refresh)
+    return AuthSessionResponse(
+        data=AuthSessionPayload(
+            access_token=access_token,
+            expires_in=expires_in,
+            user=auth_service.to_user_public(user),
+        ),
+        meta=MetaInfo(request_id=_req_id(request)),
+    )
+
+
+@router.delete(
+    "/oauth/{provider}",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+)
+def disconnect_oauth_connection(
+    provider: Literal["github", "google"],
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Disconnect a linked OAuth provider from the authenticated account."""
+    oauth_service.disconnect_oauth_provider(db, current_user, provider)
+    return MessageResponse(
+        data=MessagePayload(message=f"{provider.title()} account disconnected"),
         meta=MetaInfo(request_id=_req_id(request)),
     )

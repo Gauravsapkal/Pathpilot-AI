@@ -146,14 +146,17 @@ class TPOOpportunityCreate(BaseModel):
     compensation_label: str | None = Field(default=None, max_length=120)
     application_open_at: datetime | None = None
     deadline_at: datetime
-    apply_url: str = Field(min_length=8, max_length=1000)
+    apply_url: str | None = Field(default=None, max_length=1000)
+    accept_portal_applications: bool = False
     contact_info: str | None = Field(default=None, max_length=1000)
     additional_instructions: str | None = Field(default=None, max_length=4000)
     publish_immediately: bool = False
 
     @field_validator("apply_url")
     @classmethod
-    def check_apply_url(cls, value: str) -> str:
+    def check_apply_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
         return _validate_public_http_url(value, "Apply URL")
 
     @field_validator("company_logo_url")
@@ -165,6 +168,10 @@ class TPOOpportunityCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_ranges(self) -> "TPOOpportunityCreate":
+        if not self.accept_portal_applications and not (self.apply_url and self.apply_url.strip()):
+            raise ValueError(
+                "External Apply URL is required unless in-portal campus applications are enabled"
+            )
         if (
             self.salary_min is not None
             and self.salary_max is not None
@@ -207,14 +214,15 @@ class TPOOpportunityUpdate(BaseModel):
     compensation_label: str | None = Field(default=None, max_length=120)
     application_open_at: datetime | None = None
     deadline_at: datetime | None = None
-    apply_url: str | None = Field(default=None, min_length=8, max_length=1000)
+    apply_url: str | None = Field(default=None, max_length=1000)
+    accept_portal_applications: bool | None = None
     contact_info: str | None = Field(default=None, max_length=1000)
     additional_instructions: str | None = Field(default=None, max_length=4000)
 
     @field_validator("apply_url")
     @classmethod
     def check_apply_url(cls, value: str | None) -> str | None:
-        if value is None:
+        if value is None or not value.strip():
             return None
         return _validate_public_http_url(value, "Apply URL")
 
@@ -268,6 +276,7 @@ class TPOOpportunityItem(BaseModel):
     deadline_at: datetime | None = None
     published_at: datetime | None = None
     apply_url: str
+    accept_portal_applications: bool = False
     contact_info: str | None = None
     additional_instructions: str | None = None
     views_count: int = 0
@@ -331,4 +340,150 @@ class TPODashboardData(BaseModel):
 
 class TPODashboardResponse(BaseModel):
     data: TPODashboardData
+    meta: MetaInfo
+
+
+CampusApplicationStatus = Literal[
+    "applied",
+    "shortlisted",
+    "round_1",
+    "round_2",
+    "hr",
+    "offered",
+    "rejected",
+    "withdrawn",
+]
+
+PlacementRoundType = Literal[
+    "ppt",
+    "online_assessment",
+    "technical",
+    "group_discussion",
+    "hr",
+    "custom",
+]
+
+
+class PlacementRoundCreate(BaseModel):
+    round_number: int = Field(default=1, ge=1, le=20)
+    round_type: PlacementRoundType = "ppt"
+    title: str = Field(min_length=2, max_length=180)
+    description: str | None = Field(default=None, max_length=2000)
+    scheduled_at: datetime | None = None
+    venue: str | None = Field(default=None, max_length=240)
+    meeting_link: str | None = Field(default=None, max_length=500)
+    instructions: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("meeting_link")
+    @classmethod
+    def check_meeting_link(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return _validate_public_http_url(value, "Meeting link")
+
+
+class PlacementRoundUpdate(BaseModel):
+    round_number: int | None = Field(default=None, ge=1, le=20)
+    round_type: PlacementRoundType | None = None
+    title: str | None = Field(default=None, min_length=2, max_length=180)
+    description: str | None = Field(default=None, max_length=2000)
+    scheduled_at: datetime | None = None
+    venue: str | None = Field(default=None, max_length=240)
+    meeting_link: str | None = Field(default=None, max_length=500)
+    instructions: str | None = Field(default=None, max_length=2000)
+    is_completed: bool | None = None
+
+    @field_validator("meeting_link")
+    @classmethod
+    def check_meeting_link(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return _validate_public_http_url(value, "Meeting link")
+
+
+class PlacementRoundItem(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    round_number: int
+    round_type: PlacementRoundType
+    title: str
+    description: str | None = None
+    scheduled_at: datetime | None = None
+    venue: str | None = None
+    meeting_link: str | None = None
+    instructions: str | None = None
+    is_completed: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class PlacementRoundResponse(BaseModel):
+    data: PlacementRoundItem
+    meta: MetaInfo
+
+
+class PlacementRoundListResponse(BaseModel):
+    data: list[PlacementRoundItem]
+    meta: MetaInfo
+
+
+class TPOApplicantItem(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    user_id: uuid.UUID
+    full_name: str
+    email: EmailStr
+    institution: str | None = None
+    branch: str | None = None
+    graduation_year: int | None = None
+    education_level: str | None = None
+    cgpa: float | None = None
+    active_backlogs: int | None = None
+    portfolio_slug: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    verified_skills_count: int = 0
+    cover_note: str | None = None
+    resume_analysis_id: uuid.UUID | None = None
+    status: CampusApplicationStatus
+    tpo_notes: str | None = None
+    applied_at: datetime
+    updated_at: datetime
+
+
+class TPOApplicantListResponse(BaseModel):
+    data: list[TPOApplicantItem]
+    meta: MetaInfo
+
+
+class TPOApplicantStatusUpdate(BaseModel):
+    status: Literal[
+        "applied", "shortlisted", "round_1", "round_2", "hr", "offered", "rejected"
+    ]
+    tpo_notes: str | None = Field(default=None, max_length=1000)
+
+
+class TPOApplicantBulkStatusRequest(BaseModel):
+    application_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    status: Literal[
+        "applied", "shortlisted", "round_1", "round_2", "hr", "offered", "rejected"
+    ]
+    tpo_notes: str | None = Field(default=None, max_length=1000)
+
+
+class TPOAnnouncementRequest(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    message: str = Field(min_length=5, max_length=2000)
+    audience: Literal["all_applicants", "shortlisted_only", "eligible_students"] = (
+        "all_applicants"
+    )
+    send_email: bool = False
+
+
+class TPOAnnouncementResult(BaseModel):
+    recipients_notified: int
+    emails_dispatched: int
+
+
+class TPOAnnouncementResponse(BaseModel):
+    data: TPOAnnouncementResult
     meta: MetaInfo

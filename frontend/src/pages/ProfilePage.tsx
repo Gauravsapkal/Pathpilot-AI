@@ -1,9 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileUp, Plus, Save, Trash2 } from "lucide-react";
+import {
+  Award,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileUp,
+  Plus,
+  Save,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import * as React from "react";
+import { Link } from "react-router-dom";
 
+import { OAuthButtons } from "@/components/shared/OAuthButtons";
 import { ResumeAutofillModal } from "@/components/profile/ResumeAutofillModal";
 import { AppShell } from "@/components/shared/AppShell";
+import { SkillVerificationModal } from "@/components/skills/SkillVerificationModal";
 import { ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +52,9 @@ export interface StudentProfileData {
     name: string;
     proficiency: "beginner" | "intermediate" | "advanced";
     years_experience: number | null;
+    is_verified?: boolean;
+    verified_at?: string | null;
+    is_portfolio_visible?: boolean;
   }>;
   interests: string[];
   projects: Array<{ title: string; description: string; url?: string | null }>;
@@ -48,6 +66,7 @@ export interface StudentProfileData {
     weekly_study_hours: number;
   };
   completion_pct: number;
+  portfolio_slug?: string | null;
   updated_at: string;
 }
 
@@ -79,6 +98,10 @@ export function ProfilePage() {
   const [savedBanner, setSavedBanner] = React.useState(false);
   const [autofillOpen, setAutofillOpen] = React.useState(false);
   const [autofillAppliedBanner, setAutofillAppliedBanner] = React.useState(false);
+  const [slugInput, setSlugInput] = React.useState("");
+  const [slugBanner, setSlugBanner] = React.useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const [quizSkillSlug, setQuizSkillSlug] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const p = profileQuery.data?.data;
@@ -92,6 +115,7 @@ export function ProfilePage() {
     setInterestsText(p.interests.join(", "));
     setTargetRolesText(p.career_preferences.target_roles.join(", "));
     setWeeklyHours(String(p.career_preferences.weekly_study_hours || 10));
+    setSlugInput(p.portfolio_slug ?? "");
     setSkills(
       p.skills.map((s) => ({
         name: s.name,
@@ -134,6 +158,54 @@ export function ProfilePage() {
     onSuccess: (res) => {
       queryClient.setQueryData(["student-profile-me"], res);
       setSavedBanner(true);
+    },
+  });
+
+  const slugMutation = useMutation({
+    mutationFn: (rawSlug: string | null) =>
+      apiRequest<StudentProfileData>("/profiles/me/portfolio-slug", {
+        method: "PATCH",
+        body: JSON.stringify({ portfolio_slug: rawSlug }),
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["student-profile-me"], res);
+      setSlugBanner(
+        res.data.portfolio_slug
+          ? `Public portfolio published at /portfolio/${res.data.portfolio_slug}`
+          : "Public portfolio URL cleared."
+      );
+    },
+  });
+
+  const skillVisibilityMutation = useMutation({
+    mutationFn: ({ skillId, visible }: { skillId: string; visible: boolean }) =>
+      apiRequest<StudentProfileData>(`/profiles/me/skills/${skillId}/visibility`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_portfolio_visible: visible }),
+      }),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["student-profile-me"], res);
+    },
+  });
+
+  const oauthConnsQuery = useQuery({
+    queryKey: ["oauth-connections"],
+    queryFn: () =>
+      apiRequest<
+        Array<{
+          provider: string;
+          provider_username: string | null;
+          email: string | null;
+          connected_at: string;
+        }>
+      >("/auth/oauth/connections"),
+  });
+
+  const disconnectOAuthMutation = useMutation({
+    mutationFn: (provider: string) =>
+      apiRequest(`/auth/oauth/${provider}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["oauth-connections"] });
     },
   });
 
@@ -346,24 +418,67 @@ export function ProfilePage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {skills.map((skill) => (
-                <span
-                  key={skill.name}
-                  className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
-                >
-                  <span>
-                    {skill.name} · <strong className="capitalize">{skill.proficiency}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${skill.name}`}
-                    onClick={() => setSkills((prev) => prev.filter((s) => s.name !== skill.name))}
-                    className="rounded-full p-0.5 hover:bg-indigo-200/70"
+              {skills.map((skill) => {
+                const savedMeta = profile.skills.find(
+                  (ps) => ps.name.toLowerCase() === skill.name.toLowerCase()
+                );
+                return (
+                  <span
+                    key={skill.name}
+                    className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
                   >
-                    <Trash2 className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
+                    <span>
+                      {skill.name} · <strong className="capitalize">{skill.proficiency}</strong>
+                    </span>
+                    {savedMeta?.is_verified ? (
+                      <Badge variant="success" className="gap-0.5 px-1.5 py-0 text-[10px]">
+                        <Award className="h-2.5 w-2.5" aria-hidden="true" />
+                        Verified
+                      </Badge>
+                    ) : savedMeta ? (
+                      <button
+                        type="button"
+                        onClick={() => setQuizSkillSlug(savedMeta.slug)}
+                        className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/20 dark:text-indigo-200"
+                      >
+                        Verify
+                      </button>
+                    ) : null}
+                    {savedMeta ? (
+                      <button
+                        type="button"
+                        aria-label={`Toggle public visibility for ${skill.name}`}
+                        title={
+                          savedMeta.is_portfolio_visible === false
+                            ? "Hidden on public portfolio"
+                            : "Visible on public portfolio"
+                        }
+                        onClick={() =>
+                          skillVisibilityMutation.mutate({
+                            skillId: savedMeta.skill_id,
+                            visible: savedMeta.is_portfolio_visible === false,
+                          })
+                        }
+                        className="rounded-full p-0.5 hover:bg-indigo-200/70"
+                      >
+                        {savedMeta.is_portfolio_visible === false ? (
+                          <EyeOff className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-3 w-3 text-indigo-600" aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${skill.name}`}
+                      onClick={() => setSkills((prev) => prev.filter((s) => s.name !== skill.name))}
+                      className="rounded-full p-0.5 hover:bg-indigo-200/70"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           </CardContent>
         </Card>
@@ -449,6 +564,135 @@ export function ProfilePage() {
         </Card>
       </form>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Share2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+            Public Portfolio Showcase URL
+          </CardTitle>
+          <CardDescription>
+            Claim a custom shareable URL (e.g. /portfolio/your-name) showing verified skills and
+            portfolio-visible projects without exposing private contact email.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {slugBanner ? (
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              {slugBanner}
+            </p>
+          ) : null}
+          {slugMutation.isError ? (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              {slugMutation.error instanceof ApiError
+                ? slugMutation.error.message
+                : "Could not save portfolio slug."}
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Input
+              aria-label="Public portfolio slug"
+              placeholder={
+                fullName
+                  ? fullName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+                  : "aarav-sharma-dev"
+              }
+              value={slugInput}
+              onChange={(e) => setSlugInput(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const suggested = (fullName || "student")
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, "");
+                  setSlugInput(suggested || "student-portfolio");
+                }}
+              >
+                Auto-Suggest
+              </Button>
+              <Button
+                type="button"
+                variant="accent"
+                disabled={slugMutation.isPending}
+                onClick={() => slugMutation.mutate(slugInput.trim() || null)}
+              >
+                {slugMutation.isPending ? "Saving..." : "Save Portfolio URL"}
+              </Button>
+            </div>
+          </div>
+
+          {profile.portfolio_slug ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs">
+              <Link
+                to={`/portfolio/${profile.portfolio_slug}`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:underline"
+              >
+                /portfolio/{profile.portfolio_slug}
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const url = `${window.location.origin}/portfolio/${profile.portfolio_slug}`;
+                  void navigator.clipboard?.writeText(url);
+                  setCopiedLink(true);
+                  setTimeout(() => setCopiedLink(false), 2000);
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                {copiedLink ? "Copied!" : "Copy Share Link"}
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Connected Accounts (GitHub &amp; Google)</CardTitle>
+          <CardDescription>
+            Link external OAuth accounts for 1-click sign-in and GitHub repository portfolio import.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(oauthConnsQuery.data?.data ?? []).length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {(oauthConnsQuery.data?.data ?? []).map((conn) => (
+                <div
+                  key={conn.provider}
+                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs"
+                >
+                  <Badge variant="success" className="capitalize">
+                    {conn.provider} Connected
+                  </Badge>
+                  <span className="text-muted-foreground">
+                    {conn.provider_username || conn.email}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={disconnectOAuthMutation.isPending}
+                    onClick={() => disconnectOAuthMutation.mutate(conn.provider)}
+                  >
+                    Disconnect
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">No social accounts linked yet.</p>
+          )}
+          <OAuthButtons linkAccount />
+        </CardContent>
+      </Card>
+
       <ResumeAutofillModal
         open={autofillOpen}
         onClose={() => setAutofillOpen(false)}
@@ -459,6 +703,11 @@ export function ProfilePage() {
           }));
           setAutofillAppliedBanner(true);
         }}
+      />
+
+      <SkillVerificationModal
+        skillSlug={quizSkillSlug}
+        onClose={() => setQuizSkillSlug(null)}
       />
     </AppShell>
   );

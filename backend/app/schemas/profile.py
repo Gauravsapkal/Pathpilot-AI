@@ -14,6 +14,7 @@ class SkillItemInput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     proficiency: ProficiencyLevel = "beginner"
     years_experience: float | None = Field(default=None, ge=0, le=30)
+    is_portfolio_visible: bool | None = None
 
 
 class SkillItemOutput(BaseModel):
@@ -22,6 +23,9 @@ class SkillItemOutput(BaseModel):
     name: str
     proficiency: ProficiencyLevel
     years_experience: float | None = None
+    is_verified: bool = False
+    verified_at: datetime | None = None
+    is_portfolio_visible: bool = True
 
 
 class ProjectEntry(BaseModel):
@@ -41,6 +45,9 @@ class CareerPreferences(BaseModel):
     work_modes: list[Literal["remote", "hybrid", "onsite"]] = Field(default_factory=list)
     preferred_locations: list[str] = Field(default_factory=list, max_length=10)
     weekly_study_hours: int = Field(default=8, ge=1, le=60)
+    cgpa: float | None = Field(default=None, ge=0.0, le=10.0)
+    percentage: float | None = Field(default=None, ge=0.0, le=100.0)
+    active_backlogs: int | None = Field(default=None, ge=0, le=30)
 
 
 class StudentProfileUpdate(BaseModel):
@@ -73,6 +80,7 @@ class StudentProfilePayload(BaseModel):
     experience: list[ExperienceEntry]
     career_preferences: CareerPreferences
     completion_pct: int
+    portfolio_slug: str | None = None
     updated_at: datetime
 
 
@@ -129,3 +137,51 @@ class ResumeAutofillApplyRequest(BaseModel):
     apply_experience: bool = True
     merge_mode: Literal["merge", "replace"] = "merge"
     source_file_name: str | None = Field(default=None, max_length=255)
+
+
+class PortfolioSlugUpdateRequest(BaseModel):
+    portfolio_slug: str | None = Field(default=None, max_length=80)
+
+
+class SkillPortfolioVisibilityRequest(BaseModel):
+    is_portfolio_visible: bool
+
+
+class PublicPortfolioSkill(BaseModel):
+    slug: str
+    name: str
+    proficiency: ProficiencyLevel
+    is_verified: bool = False
+    verified_at: datetime | None = None
+
+
+class PublicPortfolioProject(BaseModel):
+    id: str
+    title: str
+    description: str
+    technologies: list[str] = Field(default_factory=list)
+    status: str = "completed"
+    github_url: str | None = None
+    completed_milestones: list[str] = Field(default_factory=list)
+    source: Literal["tracker", "profile"] = "tracker"
+
+
+class PublicPortfolioPayload(BaseModel):
+    portfolio_slug: str
+    full_name: str
+    education_level: EducationLevel
+    institution: str | None = None
+    branch: str | None = None
+    graduation_year: int | None = None
+    location: str | None = None
+    interests: list[str] = Field(default_factory=list)
+    experience: list[ExperienceEntry] = Field(default_factory=list)
+    skills: list[PublicPortfolioSkill] = Field(default_factory=list)
+    projects: list[PublicPortfolioProject] = Field(default_factory=list)
+    verified_skills_count: int = 0
+    updated_at: datetime
+
+
+class PublicPortfolioResponse(BaseModel):
+    data: PublicPortfolioPayload
+    meta: MetaInfo

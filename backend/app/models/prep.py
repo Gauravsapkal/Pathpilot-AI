@@ -162,3 +162,85 @@ class InterviewAnswer(Base):
 
     session = relationship("InterviewSession", back_populates="answers")
     question = relationship("InterviewQuestion")
+
+
+class SkillQuiz(Base):
+    """Timed skill verification assessment linked to a canonical skill."""
+
+    __tablename__ = "skill_quizzes"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    skill_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("skills.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    time_limit_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=300)
+    pass_threshold_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=70)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    skill = relationship("Skill")
+    questions = relationship(
+        "SkillQuizQuestion",
+        back_populates="quiz",
+        cascade="all, delete-orphan",
+        order_by="SkillQuizQuestion.order_index",
+    )
+
+
+class SkillQuizQuestion(Base):
+    """Multiple-choice question belonging to a skill verification quiz."""
+
+    __tablename__ = "skill_quiz_questions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quiz_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("skill_quizzes.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    question_text: Mapped[str] = mapped_column(Text, nullable=False)
+    options: Mapped[list[str]] = mapped_column(JSONVariant, nullable=False, default=list)
+    correct_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    difficulty: Mapped[str] = mapped_column(String(30), nullable=False, default="beginner")
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    quiz = relationship("SkillQuiz", back_populates="questions")
+
+
+class SkillQuizAttempt(Base):
+    """Recorded student skill verification attempt and pass/fail score."""
+
+    __tablename__ = "skill_quiz_attempts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    quiz_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("skill_quizzes.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    score_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    correct_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_questions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    passed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    answers: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    quiz = relationship("SkillQuiz")

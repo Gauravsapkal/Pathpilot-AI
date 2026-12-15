@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.integrations.jobs.deduplicator import compute_dedup_hash
 from app.integrations.jobs.normalizer import sanitize_html
 from app.models.auth import User
-from app.models.job import Job, JobApplication, JobSource, JobView, SavedJob
+from app.models.job import CampusApplication, Job, JobApplication, JobSource, JobView, SavedJob
 from app.models.system import AuditLog
 from app.models.tpo import TPOProfile
 from app.schemas.tpo import (
@@ -132,6 +132,15 @@ def _engagement_counts(
             .group_by(JobApplication.job_id)
         ).all()
     }
+    for jid, cnt in db.execute(
+        select(CampusApplication.job_id, func.count(CampusApplication.id))
+        .where(
+            CampusApplication.job_id.in_(job_ids),
+            CampusApplication.status != "withdrawn",
+        )
+        .group_by(CampusApplication.job_id)
+    ).all():
+        apps_map[jid] = apps_map.get(jid, 0) + int(cnt)
     return views_map, saved_map, apps_map
 
 
@@ -168,6 +177,7 @@ def to_opportunity_item(
         deadline_at=job.expires_at,
         published_at=job.published_at,
         apply_url=job.apply_url,
+        accept_portal_applications=bool(job.accept_portal_applications),
         contact_info=job.contact_info,
         additional_instructions=job.additional_instructions,
         views_count=views_count,
@@ -299,7 +309,8 @@ def create_opportunity(
         posted_at=now if is_pub else None,
         published_at=now if is_pub else None,
         last_verified_at=now,
-        apply_url=payload.apply_url,
+        apply_url=payload.apply_url or "",
+        accept_portal_applications=payload.accept_portal_applications,
         contact_info=payload.contact_info.strip() if payload.contact_info else None,
         additional_instructions=payload.additional_instructions.strip()
         if payload.additional_instructions
@@ -400,6 +411,9 @@ def update_opportunity(
             job.is_active = False
     if payload.apply_url is not None:
         job.apply_url = payload.apply_url
+    if payload.accept_portal_applications is not None:
+        job.accept_portal_applications = payload.accept_portal_applications
+        changes["accept_portal_applications"] = job.accept_portal_applications
     if payload.contact_info is not None:
         job.contact_info = payload.contact_info.strip() or None
     if payload.additional_instructions is not None:

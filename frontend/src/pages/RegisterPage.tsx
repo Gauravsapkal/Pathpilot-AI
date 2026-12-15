@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 
+import { OAuthButtons } from "@/components/shared/OAuthButtons";
 import { PublicFooter, PublicNavbar } from "@/components/shared/PublicNav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -137,6 +138,13 @@ export function RegisterPage() {
                 </div>
               </div>
             ) : null}
+
+            <div className="space-y-2.5 border-b border-border pb-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Quick Sign-Up with Verified Account
+              </p>
+              <OAuthButtons />
+            </div>
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="space-y-1.5">

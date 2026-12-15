@@ -14,12 +14,14 @@ import {
   Send,
   ShieldAlert,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { TpoPerformanceBarChart } from "@/components/shared/Charts";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
+import { TpoOpportunityManageModal } from "@/components/tpo/TpoOpportunityManageModal";
 import {
   TPOOpportunityFormPayload,
   TPOOpportunityItem,
@@ -121,6 +123,7 @@ export function TpoDashboardPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOpp, setEditingOpp] = useState<TPOOpportunityItem | null>(null);
+  const [managingOpp, setManagingOpp] = useState<TPOOpportunityItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TPOOpportunityItem | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
@@ -623,6 +626,14 @@ export function TpoDashboardPage() {
                             <Button
                               size="sm"
                               variant="outline"
+                              onClick={() => setManagingOpp(opp)}
+                            >
+                              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                              Manage Drive
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
                               disabled={!isApproved}
                               onClick={() => openEditModal(opp)}
                             >
@@ -650,16 +661,18 @@ export function TpoDashboardPage() {
                                 Close
                               </Button>
                             ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              asChild
-                              aria-label={`Open apply URL for ${opp.title}`}
-                            >
-                              <a href={opp.apply_url} target="_blank" rel="noreferrer">
-                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                              </a>
-                            </Button>
+                            {opp.apply_url ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                asChild
+                                aria-label={`Open apply URL for ${opp.title}`}
+                              >
+                                <a href={opp.apply_url} target="_blank" rel="noopener noreferrer">
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                              </Button>
+                            ) : null}
                             <Button
                               size="sm"
                               variant="outline"
@@ -787,6 +800,12 @@ export function TpoDashboardPage() {
             : null
         }
         onSubmit={(payload) => saveOpportunityMutation.mutate(payload)}
+      />
+
+      <TpoOpportunityManageModal
+        opportunity={managingOpp}
+        isApproved={Boolean(isApproved)}
+        onClose={() => setManagingOpp(null)}
       />
 
       <Modal

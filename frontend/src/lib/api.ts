@@ -38,16 +38,20 @@ export function bindAuthTokenHandlers(
   refreshTokenFn = refreshToken;
 }
 
-export async function apiRequest<T>(
+export async function fetchWithAuth(
   path: string,
-  options: RequestInit & { skipAuthRefresh?: boolean } = {}
-): Promise<ApiEnvelope<T>> {
-  const { skipAuthRefresh = false, headers: customHeaders, ...rest } = options;
+  options: RequestInit & { skipAuthRefresh?: boolean; accept?: string } = {}
+): Promise<Response> {
+  const { skipAuthRefresh = false, accept, headers: customHeaders, ...rest } = options;
 
   const execute = async (tokenOverride?: string | null) => {
     const token = tokenOverride !== undefined ? tokenOverride : getTokenFn();
     const headers = new Headers(customHeaders);
-    headers.set("Accept", "application/json");
+    if (accept) {
+      headers.set("Accept", accept);
+    } else if (!headers.has("Accept")) {
+      headers.set("Accept", "application/json");
+    }
     if (rest.body && !(rest.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
@@ -69,6 +73,14 @@ export async function apiRequest<T>(
       response = await execute(freshToken);
     }
   }
+  return response;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit & { skipAuthRefresh?: boolean } = {}
+): Promise<ApiEnvelope<T>> {
+  const response = await fetchWithAuth(path, options);
 
   if (!response.ok) {
     let errorMessage = `Request failed with HTTP ${response.status}`;

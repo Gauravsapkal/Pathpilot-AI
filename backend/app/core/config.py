@@ -65,6 +65,11 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     openai_model: str = "gpt-4o-mini"
 
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
     s3_endpoint_url: str = ""
     s3_bucket: str = "pathpilot-private"
     s3_access_key: str = ""

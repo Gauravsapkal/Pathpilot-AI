@@ -34,6 +34,10 @@ _celery_conf: dict[str, object] = {
             "task": "app.workers.tasks.expire_tpo_opportunities_task",
             "schedule": 900.0,
         },
+        "send-round-reminders": {
+            "task": "app.workers.tasks.send_round_reminder_task",
+            "schedule": 3600.0,
+        },
     },
 }
 

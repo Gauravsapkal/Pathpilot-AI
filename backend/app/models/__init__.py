@@ -9,6 +9,7 @@ from app.models.assessment import (
 )
 from app.models.auth import (
     EmailVerificationToken,
+    OAuthConnection,
     PasswordResetToken,
     RefreshToken,
     User,
@@ -21,6 +22,7 @@ from app.models.career import (
     RecommendationRun,
 )
 from app.models.job import (
+    CampusApplication,
     ExternalApplyClick,
     Job,
     JobAlert,
@@ -36,6 +38,9 @@ from app.models.prep import (
     InterviewQuestion,
     InterviewSession,
     ProjectCatalog,
+    SkillQuiz,
+    SkillQuizAttempt,
+    SkillQuizQuestion,
     StudentProject,
 )
 from app.models.profile import Skill, StudentProfile, StudentSkill
@@ -47,7 +52,7 @@ from app.models.roadmap import (
     SkillProgressLog,
 )
 from app.models.system import AuditLog, PlatformMetadata
-from app.models.tpo import TPOProfile
+from app.models.tpo import PlacementRound, TPOProfile
 
 __all__ = [
     "AIConversation",
@@ -59,6 +64,7 @@ __all__ = [
     "AssessmentResult",
     "AuditLog",
     "Base",
+    "CampusApplication",
     "Career",
     "CareerSkill",
     "EmailVerificationToken",
@@ -74,7 +80,9 @@ __all__ = [
     "JobView",
     "LearningResource",
     "NotificationPreference",
+    "OAuthConnection",
     "PasswordResetToken",
+    "PlacementRound",
     "PlatformMetadata",
     "ProjectCatalog",
     "RecommendationFeedback",
@@ -88,6 +96,9 @@ __all__ = [
     "SavedJob",
     "Skill",
     "SkillProgressLog",
+    "SkillQuiz",
+    "SkillQuizAttempt",
+    "SkillQuizQuestion",
     "StudentNotification",
     "StudentProfile",
     "StudentProject",

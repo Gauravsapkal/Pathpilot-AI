@@ -9,14 +9,18 @@ from app.db.session import get_db
 from app.models.auth import User
 from app.schemas.health import MetaInfo
 from app.schemas.profile import (
+    PortfolioSlugUpdateRequest,
+    PublicPortfolioResponse,
     ResumeAutofillApplyRequest,
     ResumeAutofillPreviewResponse,
+    SkillPortfolioVisibilityRequest,
     StudentProfileResponse,
     StudentProfileUpdate,
 )
-from app.services import profile_service, resume_service
+from app.services import portfolio_service, profile_service, resume_service
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
+public_portfolio_router = APIRouter(tags=["public-portfolio"])
 
 
 def _req_id(request: Request) -> str:
@@ -50,6 +54,62 @@ def update_my_profile(
         data=profile_service.to_profile_payload(profile, current_user.email),
         meta=MetaInfo(request_id=_req_id(request)),
     )
+
+
+@router.patch(
+    "/me/portfolio-slug",
+    response_model=StudentProfileResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_my_portfolio_slug(
+    payload: PortfolioSlugUpdateRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> StudentProfileResponse:
+    """Claim, update, or disable the student's unique public portfolio URL slug."""
+    profile = portfolio_service.update_portfolio_slug(db, current_user, payload.portfolio_slug)
+    return StudentProfileResponse(
+        data=profile_service.to_profile_payload(profile, current_user.email),
+        meta=MetaInfo(request_id=_req_id(request)),
+    )
+
+
+@router.patch(
+    "/me/skills/{skill_id}/visibility",
+    response_model=StudentProfileResponse,
+    status_code=status.HTTP_200_OK,
+)
+def toggle_my_skill_visibility(
+    skill_id: uuid.UUID,
+    payload: SkillPortfolioVisibilityRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> StudentProfileResponse:
+    """Toggle whether a skill is displayed on the student's public portfolio."""
+    profile = portfolio_service.update_skill_portfolio_visibility(
+        db, current_user, skill_id, payload.is_portfolio_visible
+    )
+    return StudentProfileResponse(
+        data=profile_service.to_profile_payload(profile, current_user.email),
+        meta=MetaInfo(request_id=_req_id(request)),
+    )
+
+
+@public_portfolio_router.get(
+    "/portfolio/{slug}",
+    response_model=PublicPortfolioResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_public_portfolio(
+    slug: str,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PublicPortfolioResponse:
+    """Public unauthenticated endpoint returning non-PII portfolio showcase for a student slug."""
+    data = portfolio_service.get_public_portfolio_by_slug(db, slug)
+    return PublicPortfolioResponse(data=data, meta=MetaInfo(request_id=_req_id(request)))
 
 
 @router.post(

@@ -58,6 +58,12 @@ interface AuthContextValue {
   loginTpo: (email: string, password: string) => Promise<AuthUser>;
   registerAccount: (input: RegisterInput) => Promise<AuthUser>;
   registerTpo: (input: TpoRegisterInput) => Promise<AuthUser>;
+  exchangeOAuthCode: (
+    provider: "github" | "google",
+    code: string,
+    state: string,
+    redirectUri?: string
+  ) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<string | null>;
   refreshUser: () => Promise<AuthUser | null>;
@@ -171,6 +177,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.data;
   }, []);
 
+  const exchangeOAuthCode = React.useCallback(
+    async (
+      provider: "github" | "google",
+      code: string,
+      state: string,
+      redirectUri?: string
+    ): Promise<AuthUser> => {
+      const res = await apiRequest<SessionPayload>(`/auth/oauth/${provider}/exchange`, {
+        method: "POST",
+        skipAuthRefresh: true,
+        body: JSON.stringify({
+          code,
+          state,
+          redirect_uri: redirectUri ?? null,
+        }),
+      });
+      setSession(res.data.access_token, res.data.user);
+      return res.data.user;
+    },
+    [setSession]
+  );
+
   const logout = React.useCallback(async (): Promise<void> => {
     try {
       await apiRequest<{ message: string }>("/auth/logout", {
@@ -202,6 +230,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginTpo,
         registerAccount,
         registerTpo,
+        exchangeOAuthCode,
         logout,
         refreshSession,
         refreshUser,

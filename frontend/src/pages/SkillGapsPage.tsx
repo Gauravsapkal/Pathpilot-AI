@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Compass, Layers, Sparkles } from "lucide-react";
+import { AlertCircle, Award, CheckCircle2, Compass, Layers, Sparkles } from "lucide-react";
 import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
+import { SkillVerificationModal } from "@/components/skills/SkillVerificationModal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,13 @@ interface SkillGapPayload {
   student_skill_count: number;
 }
 
+interface SkillQuizOverview {
+  skill_slug: string;
+  skill_name: string;
+  is_verified: boolean;
+  best_score_pct: number | null;
+}
+
 export function SkillGapsPage() {
   const [searchParams] = useSearchParams();
   const initialSlug = searchParams.get("career");
@@ -56,10 +64,16 @@ export function SkillGapsPage() {
     initialSlug ? [initialSlug] : ["data-analyst", "python-developer"]
   );
   const [limitNotice, setLimitNotice] = React.useState<string | null>(null);
+  const [quizSkillSlug, setQuizSkillSlug] = React.useState<string | null>(null);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
     queryFn: () => apiRequest<CareerSummary[]>("/careers?page_size=50", { skipAuthRefresh: true }),
+  });
+
+  const quizzesQuery = useQuery({
+    queryKey: ["skills-quizzes"],
+    queryFn: () => apiRequest<SkillQuizOverview[]>("/skills/quizzes"),
   });
 
   const gapsQuery = useQuery({
@@ -87,6 +101,13 @@ export function SkillGapsPage() {
 
   const allCareers = careersQuery.data?.data ?? [];
   const analysis = gapsQuery.data?.data;
+  const quizStatusBySlug = React.useMemo(() => {
+    const map = new Map<string, SkillQuizOverview>();
+    for (const q of quizzesQuery.data?.data ?? []) {
+      map.set(q.skill_slug, q);
+    }
+    return map;
+  }, [quizzesQuery.data]);
 
   return (
     <AppShell title="Skill Gap Analysis" mode="student">
@@ -205,52 +226,73 @@ export function SkillGapsPage() {
                         <TableHead>Target</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Priority</TableHead>
+                        <TableHead className="text-right">Verification</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {career.all_items.map((item) => (
-                        <TableRow key={item.skill_slug}>
-                          <TableCell className="font-medium">{item.skill_name}</TableCell>
-                          <TableCell className="capitalize text-muted-foreground">
-                            {item.requirement_type}
-                          </TableCell>
-                          <TableCell className="capitalize">
-                            {item.student_proficiency ?? "None"}
-                          </TableCell>
-                          <TableCell className="capitalize">
-                            {item.recommended_proficiency}
-                          </TableCell>
-                          <TableCell>
-                            {item.status === "matched" ? (
-                              <Badge variant="success">
-                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                                Matched
+                      {career.all_items.map((item) => {
+                        const quizInfo = quizStatusBySlug.get(item.skill_slug);
+                        return (
+                          <TableRow key={item.skill_slug}>
+                            <TableCell className="font-medium">{item.skill_name}</TableCell>
+                            <TableCell className="capitalize text-muted-foreground">
+                              {item.requirement_type}
+                            </TableCell>
+                            <TableCell className="capitalize">
+                              {item.student_proficiency ?? "None"}
+                            </TableCell>
+                            <TableCell className="capitalize">
+                              {item.recommended_proficiency}
+                            </TableCell>
+                            <TableCell>
+                              {item.status === "matched" ? (
+                                <Badge variant="success">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                  Matched
+                                </Badge>
+                              ) : item.status === "developing" ? (
+                                <Badge variant="warning">Developing</Badge>
+                              ) : (
+                                <Badge variant="danger">
+                                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                                  Missing
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  item.priority === "high"
+                                    ? "danger"
+                                    : item.priority === "medium"
+                                      ? "warning"
+                                      : "secondary"
+                                }
+                                className="capitalize"
+                              >
+                                {item.priority}
                               </Badge>
-                            ) : item.status === "developing" ? (
-                              <Badge variant="warning">Developing</Badge>
-                            ) : (
-                              <Badge variant="danger">
-                                <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                                Missing
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                item.priority === "high"
-                                  ? "danger"
-                                  : item.priority === "medium"
-                                    ? "warning"
-                                    : "secondary"
-                              }
-                              className="capitalize"
-                            >
-                              {item.priority}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {quizInfo?.is_verified ? (
+                                <Badge variant="success" className="gap-1">
+                                  <Award className="h-3 w-3" aria-hidden="true" />
+                                  Verified
+                                </Badge>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setQuizSkillSlug(item.skill_slug)}
+                                >
+                                  Verify Skill
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </CardContent>
@@ -259,6 +301,11 @@ export function SkillGapsPage() {
           </div>
         </>
       )}
+
+      <SkillVerificationModal
+        skillSlug={quizSkillSlug}
+        onClose={() => setQuizSkillSlug(null)}
+      />
     </AppShell>
   );
 }

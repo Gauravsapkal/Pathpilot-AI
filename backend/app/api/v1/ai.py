@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.deps import require_verified_user
@@ -103,6 +104,30 @@ def send_conversation_message(
     )
     result = ai_service.send_message(db, current_user, conversation_id, payload.content)
     return SendMessageResponse(data=result, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.post("/ai/conversations/{conversation_id}/messages/stream")
+def stream_conversation_message(
+    conversation_id: uuid.UUID,
+    payload: MessageCreateRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Stream AI Career Assistant response tokens incrementally via Server-Sent Events."""
+    enforce_rate_limit(
+        request,
+        scope="ai_chat",
+        limit=20,
+        window_seconds=3600,
+        identifier=str(current_user.id),
+    )
+    stream = ai_service.stream_message_events(db, current_user, conversation_id, payload.content)
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post(

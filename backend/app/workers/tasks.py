@@ -3,6 +3,7 @@ from redis import Redis
 
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.services.campus_placement_service import send_upcoming_round_reminders
 from app.services.job_sync_service import (
     expire_stale_jobs,
     sync_all_enabled_sources,
@@ -49,6 +50,13 @@ def expire_tpo_opportunities_task() -> dict[str, int]:
     """Mark overdue published TPO opportunities as expired."""
     with SessionLocal() as db:
         return {"expired_tpo_count": expire_overdue_tpo_opportunities(db)}
+
+
+@celery_app.task(name="app.workers.tasks.send_round_reminder_task")
+def send_round_reminder_task() -> dict[str, int]:
+    """Send 24h reminders to active applicants before scheduled placement rounds."""
+    with SessionLocal() as db:
+        return {"reminders_sent": send_upcoming_round_reminders(db)}
 
 
 @worker_ready.connect

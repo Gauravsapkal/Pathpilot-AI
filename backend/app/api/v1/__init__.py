@@ -9,6 +9,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.jobs import router as jobs_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.prep import router as prep_router
+from app.api.v1.profiles import public_portfolio_router
 from app.api.v1.profiles import router as profiles_router
 from app.api.v1.recommendations import router as recommendations_router
 from app.api.v1.roadmaps import router as roadmaps_router
@@ -22,6 +23,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(tpo_router)
 api_v1_router.include_router(profiles_router)
+api_v1_router.include_router(public_portfolio_router)
 api_v1_router.include_router(assessments_router)
 api_v1_router.include_router(careers_router)
 api_v1_router.include_router(recommendations_router)

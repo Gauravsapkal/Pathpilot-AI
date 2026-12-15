@@ -119,6 +119,9 @@ class Job(Base):
     contact_info: Mapped[str | None] = mapped_column(Text, nullable=True)
     additional_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
     external_apply_clicks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    accept_portal_applications: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), index=True, nullable=True
     )
@@ -259,3 +262,38 @@ class ExternalApplyClick(Base):
     clicked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
+
+
+class CampusApplication(Base):
+    """Formal in-portal application submitted by a verified student to a TPO opportunity."""
+
+    __tablename__ = "campus_applications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "job_id", name="uq_campus_applications_user_job"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    resume_analysis_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("resume_analyses.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    cover_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_snapshot: Mapped[dict] = mapped_column(JSONVariant, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(30), index=True, nullable=False, default="applied")
+    tpo_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applied_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    job = relationship("Job")
+    user = relationship("User")

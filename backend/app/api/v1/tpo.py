@@ -19,6 +19,16 @@ from app.schemas.auth import (
 )
 from app.schemas.health import MetaInfo
 from app.schemas.tpo import (
+    PlacementRoundCreate,
+    PlacementRoundListResponse,
+    PlacementRoundResponse,
+    PlacementRoundUpdate,
+    TPOAnnouncementRequest,
+    TPOAnnouncementResponse,
+    TPOApplicantBulkStatusRequest,
+    TPOApplicantItem,
+    TPOApplicantListResponse,
+    TPOApplicantStatusUpdate,
     TPODashboardResponse,
     TPOOpportunityCreate,
     TPOOpportunityListResponse,
@@ -28,7 +38,12 @@ from app.schemas.tpo import (
     TPOProfileUpdate,
     TPORegisterRequest,
 )
-from app.services import auth_service, tpo_opportunity_service, tpo_service
+from app.services import (
+    auth_service,
+    campus_placement_service,
+    tpo_opportunity_service,
+    tpo_service,
+)
 
 router = APIRouter(prefix="/tpo", tags=["tpo-portal"])
 
@@ -255,6 +270,227 @@ def delete_tpo_opportunity(
         data=MessagePayload(message="Opportunity deleted successfully"),
         meta=MetaInfo(request_id=_req_id(request)),
     )
+
+
+@router.get(
+    "/opportunities/{opportunity_id}/applicants",
+    response_model=TPOApplicantListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_tpo_opportunity_applicants(
+    opportunity_id: uuid.UUID,
+    request: Request,
+    status_filter: str | None = Query(default=None, alias="status", max_length=30),
+    branch: str | None = Query(default=None, max_length=120),
+    min_cgpa: float | None = Query(default=None, ge=0.0, le=10.0),
+    skill: str | None = Query(default=None, max_length=80),
+    q: str | None = Query(default=None, max_length=120),
+    sort_by: str = Query(default="applied_at", max_length=20),
+    tpo_profile: TPOProfile = Depends(get_current_tpo_profile),
+    db: Session = Depends(get_db),
+) -> TPOApplicantListResponse:
+    """List, search, and filter students who applied to this TPO opportunity."""
+    items = campus_placement_service.list_tpo_applicants(
+        db,
+        tpo_profile,
+        opportunity_id,
+        status_filter=status_filter,
+        branch=branch,
+        min_cgpa=min_cgpa,
+        skill=skill,
+        q=q,
+        sort_by=sort_by,
+    )
+    return TPOApplicantListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/opportunities/{opportunity_id}/applicants/export",
+    status_code=status.HTTP_200_OK,
+)
+def export_tpo_opportunity_applicants(
+    opportunity_id: uuid.UUID,
+    status_filter: str | None = Query(default=None, alias="status", max_length=30),
+    branch: str | None = Query(default=None, max_length=120),
+    min_cgpa: float | None = Query(default=None, ge=0.0, le=10.0),
+    skill: str | None = Query(default=None, max_length=80),
+    q: str | None = Query(default=None, max_length=120),
+    tpo_profile: TPOProfile = Depends(get_current_tpo_profile),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Export filtered campus applicants as a formula-safe CSV file."""
+    csv_body, filename = campus_placement_service.export_tpo_applicants_csv(
+        db,
+        tpo_profile,
+        opportunity_id,
+        status_filter=status_filter,
+        branch=branch,
+        min_cgpa=min_cgpa,
+        skill=skill,
+        q=q,
+    )
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.patch(
+    "/opportunities/{opportunity_id}/applicants/{application_id}/status",
+    status_code=status.HTTP_200_OK,
+)
+def update_tpo_applicant_status(
+    opportunity_id: uuid.UUID,
+    application_id: uuid.UUID,
+    payload: TPOApplicantStatusUpdate,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Update a single campus applicant hiring stage and notify the student."""
+    item: TPOApplicantItem = campus_placement_service.update_applicant_status(
+        db,
+        current_user,
+        tpo_profile,
+        opportunity_id,
+        application_id,
+        payload,
+        client_ip=_client_ip(request),
+    )
+    return {"data": item, "meta": MetaInfo(request_id=_req_id(request))}
+
+
+@router.post(
+    "/opportunities/{opportunity_id}/applicants/bulk-status",
+    response_model=TPOApplicantListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def bulk_update_tpo_applicant_status(
+    opportunity_id: uuid.UUID,
+    payload: TPOApplicantBulkStatusRequest,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> TPOApplicantListResponse:
+    """Advance or reject selected campus applicants in bulk."""
+    items = campus_placement_service.bulk_update_applicant_status(
+        db,
+        current_user,
+        tpo_profile,
+        opportunity_id,
+        payload,
+        client_ip=_client_ip(request),
+    )
+    return TPOApplicantListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/opportunities/{opportunity_id}/rounds",
+    response_model=PlacementRoundListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_tpo_opportunity_rounds(
+    opportunity_id: uuid.UUID,
+    request: Request,
+    tpo_profile: TPOProfile = Depends(get_current_tpo_profile),
+    db: Session = Depends(get_db),
+) -> PlacementRoundListResponse:
+    """List scheduled placement rounds for an owned opportunity."""
+    items = campus_placement_service.list_rounds(db, tpo_profile, opportunity_id)
+    return PlacementRoundListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.post(
+    "/opportunities/{opportunity_id}/rounds",
+    response_model=PlacementRoundResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_tpo_opportunity_round(
+    opportunity_id: uuid.UUID,
+    payload: PlacementRoundCreate,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> PlacementRoundResponse:
+    """Add a hiring round / schedule entry to an owned placement opportunity."""
+    item = campus_placement_service.create_round(
+        db, current_user, tpo_profile, opportunity_id, payload, client_ip=_client_ip(request)
+    )
+    return PlacementRoundResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.patch(
+    "/opportunities/{opportunity_id}/rounds/{round_id}",
+    response_model=PlacementRoundResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_tpo_opportunity_round(
+    opportunity_id: uuid.UUID,
+    round_id: uuid.UUID,
+    payload: PlacementRoundUpdate,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> PlacementRoundResponse:
+    """Update a placement round schedule or mark it completed."""
+    item = campus_placement_service.update_round(
+        db,
+        current_user,
+        tpo_profile,
+        opportunity_id,
+        round_id,
+        payload,
+        client_ip=_client_ip(request),
+    )
+    return PlacementRoundResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.delete(
+    "/opportunities/{opportunity_id}/rounds/{round_id}",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+)
+def delete_tpo_opportunity_round(
+    opportunity_id: uuid.UUID,
+    round_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Delete a placement round from an owned opportunity."""
+    campus_placement_service.delete_round(
+        db, current_user, tpo_profile, opportunity_id, round_id, client_ip=_client_ip(request)
+    )
+    return MessageResponse(
+        data=MessagePayload(message="Placement round removed"),
+        meta=MetaInfo(request_id=_req_id(request)),
+    )
+
+
+@router.post(
+    "/opportunities/{opportunity_id}/announce",
+    response_model=TPOAnnouncementResponse,
+    status_code=status.HTTP_200_OK,
+)
+def announce_tpo_opportunity(
+    opportunity_id: uuid.UUID,
+    payload: TPOAnnouncementRequest,
+    request: Request,
+    current_user: User = Depends(require_roles("tpo")),
+    tpo_profile: TPOProfile = Depends(require_approved_tpo),
+    db: Session = Depends(get_db),
+) -> TPOAnnouncementResponse:
+    """Send targeted placement announcement to applicants or eligible students."""
+    result = campus_placement_service.send_tpo_announcement(
+        db, current_user, tpo_profile, opportunity_id, payload, client_ip=_client_ip(request)
+    )
+    return TPOAnnouncementResponse(data=result, meta=MetaInfo(request_id=_req_id(request)))
 
 
 @router.patch("/profile/me", response_model=TPOProfileResponse, status_code=status.HTTP_200_OK)

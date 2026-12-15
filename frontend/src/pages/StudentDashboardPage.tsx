@@ -22,6 +22,13 @@ import { apiRequest } from "@/lib/api";
 import { type RecommendationRun } from "@/pages/CareersPage";
 import { type StudentProfileData } from "@/pages/ProfilePage";
 
+interface CampusAppSummary {
+  id: string;
+  job_title: string;
+  company: string;
+  status: string;
+}
+
 interface ProgressSummary {
   profile_completion_pct: number;
   skill_count: number;
@@ -56,6 +63,11 @@ export function StudentDashboardPage() {
   const progressQuery = useQuery({
     queryKey: ["progress-me"],
     queryFn: () => apiRequest<ProgressSummary>("/progress/me"),
+  });
+
+  const campusAppsQuery = useQuery({
+    queryKey: ["campus-applications-me"],
+    queryFn: () => apiRequest<CampusAppSummary[]>("/campus-applications/me"),
   });
 
   const generateMutation = useMutation({
@@ -108,6 +120,17 @@ export function StudentDashboardPage() {
             <Button asChild size="sm" variant="outline">
               <Link to="/roadmap">Roadmaps</Link>
             </Button>
+            {profile.portfolio_slug ? (
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/portfolio/${profile.portfolio_slug}`} target="_blank">
+                  Share Portfolio
+                </Link>
+              </Button>
+            ) : (
+              <Button asChild size="sm" variant="outline">
+                <Link to="/profile">Claim Portfolio URL</Link>
+              </Button>
+            )}
             <Button asChild size="sm" variant="accent">
               <Link to="/profile">Edit Profile</Link>
             </Button>
@@ -176,19 +199,21 @@ export function StudentDashboardPage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Job Discovery Shell</span>
+              <span>Campus Applications</span>
               <Briefcase className="h-4 w-4 text-emerald-600" aria-hidden="true" />
             </CardDescription>
             <CardTitle className="font-display text-2xl font-extrabold">
-              {DEMO_JOBS.length} Sample Roles
+              {campusAppsQuery.data?.data.length ?? 0} Active
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-xs text-muted-foreground">
-              Real provider sync activates in Phase 7.
+              {campusAppsQuery.data?.data[0]
+                ? `Latest: ${campusAppsQuery.data.data[0].company} (${campusAppsQuery.data.data[0].status.replace(/_/g, " ")})`
+                : `${DEMO_JOBS.length}+ campus & remote roles ready to explore.`}
             </p>
             <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
-              <Link to="/jobs">Open Job Discovery</Link>
+              <Link to="/jobs?tab=applications">View Campus Applications</Link>
             </Button>
           </CardContent>
         </Card>

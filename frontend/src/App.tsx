@@ -13,6 +13,8 @@ import { InterviewPrepPage } from "@/pages/InterviewPrepPage";
 import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { OAuthCallbackPage } from "@/pages/OAuthCallbackPage";
+import { PortfolioPage } from "@/pages/PortfolioPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
@@ -51,8 +53,10 @@ export function App() {
             <Route path="/tpo/register" element={<TpoRegisterPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/auth/oauth/callback" element={<OAuthCallbackPage />} />
             <Route path="/careers" element={<CareersPage />} />
             <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/portfolio/:slug" element={<PortfolioPage />} />
 
             <Route
               path="/dashboard"

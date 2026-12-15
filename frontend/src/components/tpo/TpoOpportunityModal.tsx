@@ -53,6 +53,7 @@ export interface TPOOpportunityItem {
   deadline_at?: string | null;
   published_at?: string | null;
   apply_url: string;
+  accept_portal_applications?: boolean;
   contact_info?: string | null;
   additional_instructions?: string | null;
   views_count: number;
@@ -81,7 +82,8 @@ export interface TPOOpportunityFormPayload {
   compensation_label: string | null;
   application_open_at: string | null;
   deadline_at: string;
-  apply_url: string;
+  apply_url: string | null;
+  accept_portal_applications: boolean;
   contact_info: string | null;
   additional_instructions: string | null;
   publish_immediately: boolean;
@@ -144,6 +146,7 @@ export function TpoOpportunityModal({
   const [openAt, setOpenAt] = useState("");
   const [deadlineAt, setDeadlineAt] = useState("");
   const [applyUrl, setApplyUrl] = useState("");
+  const [acceptPortalApplications, setAcceptPortalApplications] = useState(true);
   const [contactInfo, setContactInfo] = useState("");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [publishImmediately, setPublishImmediately] = useState(false);
@@ -198,6 +201,7 @@ export function TpoOpportunityModal({
       setOpenAt(editing.application_open_at ? toLocalDateTimeInput(editing.application_open_at) : "");
       setDeadlineAt(toLocalDateTimeInput(editing.deadline_at, 14));
       setApplyUrl(editing.apply_url);
+      setAcceptPortalApplications(Boolean(editing.accept_portal_applications));
       setContactInfo(editing.contact_info ?? "");
       setAdditionalInstructions(editing.additional_instructions ?? "");
       setPublishImmediately(editing.opportunity_status === "published");
@@ -226,6 +230,7 @@ export function TpoOpportunityModal({
       setOpenAt("");
       setDeadlineAt(toLocalDateTimeInput(null, 14));
       setApplyUrl("");
+      setAcceptPortalApplications(true);
       setContactInfo("");
       setAdditionalInstructions("");
       setPublishImmediately(false);
@@ -264,7 +269,8 @@ export function TpoOpportunityModal({
       compensation_label: compensationLabel.trim() ? compensationLabel.trim() : null,
       application_open_at: openAt ? new Date(openAt).toISOString() : null,
       deadline_at: new Date(deadlineAt).toISOString(),
-      apply_url: applyUrl.trim(),
+      apply_url: applyUrl.trim() ? applyUrl.trim() : null,
+      accept_portal_applications: acceptPortalApplications,
       contact_info: contactInfo.trim() ? contactInfo.trim() : null,
       additional_instructions: additionalInstructions.trim()
         ? additionalInstructions.trim()
@@ -550,14 +556,16 @@ export function TpoOpportunityModal({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="opp-apply-url">External Application URL *</Label>
+            <Label htmlFor="opp-apply-url">
+              External Application URL {acceptPortalApplications ? "(Optional)" : "*"}
+            </Label>
             <Input
               id="opp-apply-url"
               type="url"
               placeholder="https://careers.company.com/apply/role"
               value={applyUrl}
               onChange={(e) => setApplyUrl(e.target.value)}
-              required
+              required={!acceptPortalApplications}
             />
           </div>
           <div className="space-y-1.5">
@@ -570,6 +578,17 @@ export function TpoOpportunityModal({
             />
           </div>
         </div>
+
+        <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+          <Checkbox
+            checked={acceptPortalApplications}
+            onChange={(e) => setAcceptPortalApplications(e.target.checked)}
+          />
+          <span>
+            Accept in-portal campus applications via PathPilot Student Profile (enables TPO
+            Applicant Roster, rounds tracking &amp; CSV export)
+          </span>
+        </label>
 
         <div className="space-y-1.5">
           <Label htmlFor="opp-instructions">Additional Instructions</Label>

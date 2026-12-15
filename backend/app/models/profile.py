@@ -72,6 +72,9 @@ class StudentProfile(Base):
         JSONVariant, nullable=False, default=dict
     )
     completion_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    portfolio_slug: Mapped[str | None] = mapped_column(
+        String(100), unique=True, index=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -106,6 +109,14 @@ class StudentSkill(Base):
     )
     proficiency: Mapped[str] = mapped_column(String(20), nullable=False, default="beginner")
     years_experience: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_quiz_attempt_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("skill_quiz_attempts.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    is_portfolio_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     profile = relationship("StudentProfile", back_populates="skills")
     skill = relationship("Skill")

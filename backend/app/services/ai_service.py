@@ -1,4 +1,6 @@
+import json
 import uuid
+from collections.abc import Iterator
 
 import httpx
 from fastapi import HTTPException, status
@@ -9,6 +11,7 @@ from app.integrations.llm.base import LLMContext, LLMMessage
 from app.integrations.llm.registry import (
     generate_assistant_reply,
     resolve_active_provider_label,
+    stream_assistant_reply,
 )
 from app.models.ai import AIConversation, AIMessage
 from app.models.auth import User
@@ -247,3 +250,83 @@ def send_message(
         assistant_message=AIMessageRead.model_validate(assistant_msg, from_attributes=True),
         used_profile_context=conv.used_profile_context,
     )
+
+
+def stream_message_events(
+    db: Session,
+    user: User,
+    conversation_id: uuid.UUID,
+    content: str,
+    *,
+    http_client: httpx.Client | None = None,
+) -> Iterator[str]:
+    """Stream SSE token chunks and persist completed assistant turn cleanly."""
+    conv = _get_owned_conversation(db, user, conversation_id)
+    trimmed = content.strip()
+    if not trimmed:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Message content cannot be blank",
+        )
+
+    history = [LLMMessage(role=m.role, content=m.content) for m in conv.messages]
+    context = _build_minimized_context(db, user, conv.career)
+
+    user_msg = AIMessage(
+        conversation_id=conv.id,
+        role="user",
+        content=trimmed,
+        provider_used="user",
+        is_fallback=False,
+    )
+    db.add(user_msg)
+    db.commit()
+    db.refresh(user_msg)
+
+    user_msg_data = AIMessageRead.model_validate(user_msg, from_attributes=True).model_dump(
+        mode="json"
+    )
+    yield f"data: {json.dumps({'type': 'user_message', 'message': user_msg_data})}\n\n"
+
+    final_content = ""
+    provider_used = "rules_demo"
+    is_fallback = True
+    tokens_used: int | None = None
+
+    for event in stream_assistant_reply(
+        ai_data_consent=bool(user.ai_data_consent),
+        user_prompt=trimmed,
+        history=history,
+        context=context,
+        http_client=http_client,
+    ):
+        if "delta" in event:
+            yield f"data: {json.dumps({'type': 'chunk', 'delta': event['delta']})}\n\n"
+        if "final" in event:
+            final_content = str(event["final"])
+            provider_used = str(event.get("provider_used") or "rules_demo")
+            is_fallback = bool(event.get("is_fallback", True))
+            raw_tok = event.get("tokens_used")
+            tokens_used = int(raw_tok) if isinstance(raw_tok, int) else None
+
+    conv.used_profile_context = bool(user.ai_data_consent)
+    assistant_msg = AIMessage(
+        conversation_id=conv.id,
+        role="assistant",
+        content=final_content,
+        provider_used=provider_used,
+        is_fallback=is_fallback,
+        tokens_used=tokens_used,
+    )
+    db.add(assistant_msg)
+    db.commit()
+    db.refresh(assistant_msg)
+
+    done_payload = {
+        "type": "done",
+        "assistant_message": AIMessageRead.model_validate(
+            assistant_msg, from_attributes=True
+        ).model_dump(mode="json"),
+        "used_profile_context": conv.used_profile_context,
+    }
+    yield f"data: {json.dumps(done_payload)}\n\n"

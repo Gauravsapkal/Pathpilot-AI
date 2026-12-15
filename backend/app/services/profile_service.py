@@ -60,6 +60,9 @@ def to_profile_payload(profile: StudentProfile, email: str) -> StudentProfilePay
             name=link.skill.name,
             proficiency=link.proficiency,  # type: ignore[arg-type]
             years_experience=link.years_experience,
+            is_verified=bool(link.is_verified),
+            verified_at=link.verified_at,
+            is_portfolio_visible=bool(link.is_portfolio_visible),
         )
         for link in profile.skills
         if link.skill is not None
@@ -81,6 +84,7 @@ def to_profile_payload(profile: StudentProfile, email: str) -> StudentProfilePay
         experience=[ExperienceEntry.model_validate(item) for item in (profile.experience or [])],
         career_preferences=CareerPreferences.model_validate(prefs_dict),
         completion_pct=profile.completion_pct,
+        portfolio_slug=profile.portfolio_slug,
         updated_at=profile.updated_at,
     )
 
@@ -126,9 +130,15 @@ def update_student_profile(
     profile.experience = [item.model_dump() for item in payload.experience]
     profile.career_preferences = payload.career_preferences.model_dump()
 
-    # Capture previous proficiencies so skill additions/upgrades are logged
-    previous_map = {
-        link.skill.slug: link.proficiency
+    # Capture previous proficiency & verification metadata before syncing
+    previous_links = {
+        link.skill.slug: {
+            "proficiency": link.proficiency,
+            "is_verified": bool(link.is_verified),
+            "verified_at": link.verified_at,
+            "verification_quiz_attempt_id": link.verification_quiz_attempt_id,
+            "is_portfolio_visible": bool(link.is_portfolio_visible),
+        }
         for link in profile.skills
         if link.skill is not None
     }
@@ -153,7 +163,8 @@ def update_student_profile(
             db.add(skill)
             db.flush()
 
-        prev_prof = previous_map.get(slug)
+        prev = previous_links.get(slug)
+        prev_prof = str(prev["proficiency"]) if prev else None
         if prev_prof != skill_input.proficiency:
             db.add(
                 SkillProgressLog(
@@ -169,6 +180,16 @@ def update_student_profile(
                 skill_id=skill.id,
                 proficiency=skill_input.proficiency,
                 years_experience=skill_input.years_experience,
+                is_verified=bool(prev["is_verified"]) if prev else False,
+                verified_at=prev["verified_at"] if prev else None,  # type: ignore[arg-type]
+                verification_quiz_attempt_id=(
+                    prev["verification_quiz_attempt_id"] if prev else None  # type: ignore[arg-type]
+                ),
+                is_portfolio_visible=(
+                    skill_input.is_portfolio_visible
+                    if skill_input.is_portfolio_visible is not None
+                    else (bool(prev["is_portfolio_visible"]) if prev else True)
+                ),
             )
         )
 
@@ -294,11 +315,18 @@ def apply_resume_autofill(
             profile.experience = existing_exp[:20]
         updated_sections.append("experience")
 
-    seen_slugs = {
-        link.skill.slug: link.proficiency
+    previous_skill_links = {
+        link.skill.slug: {
+            "proficiency": link.proficiency,
+            "is_verified": bool(link.is_verified),
+            "verified_at": link.verified_at,
+            "verification_quiz_attempt_id": link.verification_quiz_attempt_id,
+            "is_portfolio_visible": bool(link.is_portfolio_visible),
+        }
         for link in profile.skills
         if link.skill is not None
     }
+    seen_slugs = {slug: str(info["proficiency"]) for slug, info in previous_skill_links.items()}
     if payload.apply_skills and payload.skills:
         if replace_mode:
             profile.skills.clear()
@@ -322,6 +350,7 @@ def apply_resume_autofill(
                 db.add(skill)
                 db.flush()
 
+            prev = previous_skill_links.get(slug)
             prev_prof = seen_slugs.get(slug)
             if prev_prof != skill_input.proficiency:
                 db.add(
@@ -337,6 +366,14 @@ def apply_resume_autofill(
                     skill_id=skill.id,
                     proficiency=skill_input.proficiency,
                     years_experience=skill_input.years_experience,
+                    is_verified=bool(prev["is_verified"]) if prev else False,
+                    verified_at=prev["verified_at"] if prev else None,  # type: ignore[arg-type]
+                    verification_quiz_attempt_id=(
+                        prev["verification_quiz_attempt_id"] if prev else None  # type: ignore[arg-type]
+                    ),
+                    is_portfolio_visible=(
+                        bool(prev["is_portfolio_visible"]) if prev else True
+                    ),
                 )
             )
         updated_sections.append("skills")

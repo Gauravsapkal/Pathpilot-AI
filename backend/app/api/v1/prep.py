@@ -2,6 +2,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.deps import require_verified_user
@@ -19,7 +20,14 @@ from app.schemas.prep import (
     StudentProjectResponse,
     StudentProjectUpdateRequest,
 )
-from app.services import prep_service
+from app.schemas.skill_quiz import (
+    SkillQuizAttemptListResponse,
+    SkillQuizOverviewListResponse,
+    SkillQuizResponse,
+    SkillQuizResultResponse,
+    SkillQuizSubmitRequest,
+)
+from app.services import oauth_service, prep_service, skill_quiz_service
 
 router = APIRouter(tags=["projects-and-interview-prep"])
 
@@ -179,3 +187,112 @@ def create_interview_session(
     """Submit a practice interview session and compute rubric feedback."""
     item = prep_service.create_interview_session(db, current_user, payload)
     return InterviewSessionResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/skills/quizzes",
+    response_model=SkillQuizOverviewListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_skill_quizzes(
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> SkillQuizOverviewListResponse:
+    """List available skill verification quizzes and verified status for the student."""
+    items = skill_quiz_service.list_skill_quizzes(db, current_user)
+    return SkillQuizOverviewListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/skills/{slug}/quiz",
+    response_model=SkillQuizResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_skill_quiz(
+    slug: str,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> SkillQuizResponse:
+    """Fetch timed skill verification quiz questions (without answer keys)."""
+    quiz = skill_quiz_service.get_skill_quiz(db, current_user, slug)
+    return SkillQuizResponse(data=quiz, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.post(
+    "/skills/{slug}/quiz/submit",
+    response_model=SkillQuizResultResponse,
+    status_code=status.HTTP_200_OK,
+)
+def submit_skill_quiz(
+    slug: str,
+    payload: SkillQuizSubmitRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> SkillQuizResultResponse:
+    """Grade skill quiz answers and award Verified Skill badge on pass."""
+    result = skill_quiz_service.submit_skill_quiz(db, current_user, slug, payload)
+    return SkillQuizResultResponse(data=result, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/skills/{slug}/quiz/attempts",
+    response_model=SkillQuizAttemptListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_skill_quiz_attempts(
+    slug: str,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> SkillQuizAttemptListResponse:
+    """List the student's verification attempt history for a specific skill."""
+    items = skill_quiz_service.list_skill_quiz_attempts(db, current_user, slug)
+    return SkillQuizAttemptListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
+
+
+class GitHubRepoSelection(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    html_url: str = Field(min_length=10, max_length=500)
+    description: str | None = Field(default=None, max_length=1000)
+    language: str | None = Field(default=None, max_length=80)
+
+
+class GitHubRepoImportRequest(BaseModel):
+    repos: list[GitHubRepoSelection] = Field(min_length=1, max_length=20)
+
+
+@router.get("/projects/github-repos", status_code=status.HTTP_200_OK)
+def list_github_repositories(
+    request: Request,
+    username: str | None = Query(default=None, max_length=100),
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Fetch public or OAuth-authorized GitHub repositories ready for portfolio import."""
+    repos = oauth_service.fetch_github_repositories(db, current_user, github_username=username)
+    return {"data": repos, "meta": MetaInfo(request_id=_req_id(request))}
+
+
+@router.post("/projects/import-github", status_code=status.HTTP_201_CREATED)
+def import_github_repositories(
+    payload: GitHubRepoImportRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Import selected GitHub repositories into the student's portfolio projects."""
+    created = oauth_service.import_github_repositories(
+        db,
+        current_user,
+        [r.model_dump() for r in payload.repos],
+    )
+    items = prep_service.list_student_projects(db, current_user)
+    created_ids = {c.id for c in created}
+    imported_items = [item for item in items if item.id in created_ids]
+    return {
+        "data": imported_items,
+        "meta": MetaInfo(request_id=_req_id(request)),
+    }

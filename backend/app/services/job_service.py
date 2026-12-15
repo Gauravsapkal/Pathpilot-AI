@@ -7,12 +7,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.auth import User
-from app.models.job import ExternalApplyClick, Job, JobAlert, JobApplication, JobView, SavedJob
+from app.models.job import (
+    CampusApplication,
+    ExternalApplyClick,
+    Job,
+    JobAlert,
+    JobApplication,
+    JobView,
+    SavedJob,
+)
 from app.models.profile import StudentProfile, StudentSkill
 from app.schemas.job import (
     ApplicationCreateRequest,
     ApplicationStatus,
     ApplicationUpdateRequest,
+    CampusApplicationStatus,
     ExternalApplyClickData,
     JobAlertCreateRequest,
     JobAlertRead,
@@ -24,6 +33,7 @@ from app.schemas.job import (
     JobSourceStatus,
     JobSummary,
 )
+from app.services.campus_placement_service import get_public_rounds_for_job
 from app.services.eligibility_service import evaluate_student_eligibility
 from app.services.job_sync_service import ensure_default_job_sources
 from app.services.realtime_hub import publish_realtime_event
@@ -144,6 +154,8 @@ def _to_job_summary(
     is_eligible: bool | None = None,
     eligibility_reasons: list[str] | None = None,
     external_clicked_at: datetime | None = None,
+    campus_application_status: CampusApplicationStatus | None = None,
+    campus_application_id: uuid.UUID | None = None,
 ) -> JobSummary:
     is_tpo = job.tpo_profile_id is not None
     institution = job.tpo_profile.institution_name if (is_tpo and job.tpo_profile) else None
@@ -173,6 +185,7 @@ def _to_job_summary(
         deadline_at=job.expires_at,
         last_verified_at=job.last_verified_at,
         apply_url=job.apply_url,
+        accept_portal_applications=bool(job.accept_portal_applications),
         is_tpo_posted=is_tpo,
         posted_by_institution=institution,
         opportunity_type=job.opportunity_type if is_tpo else None,
@@ -183,8 +196,24 @@ def _to_job_summary(
         matched_skills=breakdown.matched_skills,
         is_saved=is_saved,
         application_status=app_status,
+        campus_application_status=campus_application_status,
+        campus_application_id=campus_application_id,
         external_clicked_at=external_clicked_at,
     )
+
+
+def _student_campus_apps_map(
+    db: Session, user: User
+) -> dict[uuid.UUID, tuple[uuid.UUID, CampusApplicationStatus]]:
+    rows = list(
+        db.scalars(
+            select(CampusApplication).where(
+                CampusApplication.user_id == user.id,
+                CampusApplication.status != "withdrawn",
+            )
+        ).all()
+    )
+    return {row.job_id: (row.id, row.status) for row in rows}  # type: ignore[misc]
 
 
 def _student_saved_and_apps(
@@ -243,6 +272,7 @@ def search_jobs(
     )
     student_skills, student_loc, edu_level, pref_mode = _get_student_context(db, user)
     saved_ids, app_map, click_map = _student_saved_and_apps(db, user)
+    campus_map = _student_campus_apps_map(db, user)
 
     q_lower = q.strip().lower() if q and q.strip() else None
     loc_lower = location.strip().lower() if location and location.strip() else None
@@ -348,6 +378,12 @@ def search_jobs(
             is_eligible=is_elig,
             eligibility_reasons=elig_reasons,
             external_clicked_at=click_map.get(job.id),
+            campus_application_status=(
+                campus_map[job.id][1] if job.id in campus_map else None
+            ),
+            campus_application_id=(
+                campus_map[job.id][0] if job.id in campus_map else None
+            ),
         )
         for job, bd, is_elig, elig_reasons in slice_items
     ]
@@ -396,6 +432,8 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
     saved_ids, app_map, click_map = _student_saved_and_apps(db, user)
     is_eligible, elig_reasons = evaluate_student_eligibility(job, student_profile)
     breakdown = _compute_job_match(job, student_skills, student_loc, edu_level, pref_mode)
+    campus_entry = _student_campus_apps_map(db, user).get(job.id)
+    rounds = get_public_rounds_for_job(db, job.id) if job.tpo_profile_id else []
     summary = _to_job_summary(
         job,
         breakdown,
@@ -404,6 +442,8 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
         is_eligible=is_eligible,
         eligibility_reasons=elig_reasons,
         external_clicked_at=click_map.get(job.id),
+        campus_application_status=campus_entry[1] if campus_entry else None,
+        campus_application_id=campus_entry[0] if campus_entry else None,
     )
 
     return JobDetail(
@@ -416,6 +456,7 @@ def get_job_detail(db: Session, user: User, job_id: uuid.UUID) -> JobDetail:
         additional_instructions=job.additional_instructions,
         expires_at=job.expires_at,
         match_breakdown=breakdown,
+        placement_rounds=rounds,
     )
 
 
@@ -494,6 +535,7 @@ def list_saved_jobs(db: Session, user: User) -> list[JobSummary]:
     student_profile = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
     student_skills, student_loc, edu_level, pref_mode = _get_student_context(db, user)
     _, app_map, click_map = _student_saved_and_apps(db, user)
+    campus_map = _student_campus_apps_map(db, user)
 
     results: list[JobSummary] = []
     for row in rows:
@@ -510,6 +552,12 @@ def list_saved_jobs(db: Session, user: User) -> list[JobSummary]:
                 is_eligible=is_eligible,
                 eligibility_reasons=elig_reasons,
                 external_clicked_at=click_map.get(row.job.id),
+                campus_application_status=(
+                    campus_map[row.job.id][1] if row.job.id in campus_map else None
+                ),
+                campus_application_id=(
+                    campus_map[row.job.id][0] if row.job.id in campus_map else None
+                ),
             )
         )
     return results

@@ -9,7 +9,30 @@ from app.schemas.health import MetaInfo
 ApplicationStatus = Literal[
     "saved", "applied", "interviewing", "offer", "rejected", "withdrawn"
 ]
+CampusApplicationStatus = Literal[
+    "applied",
+    "shortlisted",
+    "round_1",
+    "round_2",
+    "hr",
+    "offered",
+    "rejected",
+    "withdrawn",
+]
 AlertFrequency = Literal["instant", "daily", "weekly"]
+
+
+class PublicPlacementRound(BaseModel):
+    id: uuid.UUID
+    round_number: int
+    round_type: str
+    title: str
+    description: str | None = None
+    scheduled_at: datetime | None = None
+    venue: str | None = None
+    meeting_link: str | None = None
+    instructions: str | None = None
+    is_completed: bool
 
 
 class JobSourceStatus(BaseModel):
@@ -53,6 +76,7 @@ class JobSummary(BaseModel):
     deadline_at: datetime | None = None
     last_verified_at: datetime
     apply_url: str
+    accept_portal_applications: bool = False
     is_tpo_posted: bool = False
     posted_by_institution: str | None = None
     opportunity_type: str | None = None
@@ -63,6 +87,8 @@ class JobSummary(BaseModel):
     matched_skills: list[str]
     is_saved: bool = False
     application_status: ApplicationStatus | None = None
+    campus_application_status: CampusApplicationStatus | None = None
+    campus_application_id: uuid.UUID | None = None
     external_clicked_at: datetime | None = None
 
 
@@ -75,6 +101,7 @@ class JobDetail(JobSummary):
     additional_instructions: str | None = None
     expires_at: datetime | None = None
     match_breakdown: JobMatchBreakdown
+    placement_rounds: list[PublicPlacementRound] = Field(default_factory=list)
 
 
 class JobSearchPage(BaseModel):
@@ -197,4 +224,36 @@ class JobAlertResponse(BaseModel):
 
 class JobAlertListResponse(BaseModel):
     data: list[JobAlertRead]
+    meta: MetaInfo
+
+
+class CampusApplyRequest(BaseModel):
+    cover_note: str | None = Field(default=None, max_length=1000)
+    resume_analysis_id: uuid.UUID | None = None
+
+
+class CampusApplicationRead(BaseModel):
+    id: uuid.UUID
+    job_id: uuid.UUID
+    job_title: str
+    company: str
+    location: str
+    institution_name: str
+    opportunity_type: str
+    status: CampusApplicationStatus
+    cover_note: str | None = None
+    resume_analysis_id: uuid.UUID | None = None
+    profile_snapshot: dict[str, Any] = Field(default_factory=dict)
+    tpo_notes: str | None = None
+    applied_at: datetime
+    updated_at: datetime
+
+
+class CampusApplicationResponse(BaseModel):
+    data: CampusApplicationRead
+    meta: MetaInfo
+
+
+class CampusApplicationListResponse(BaseModel):
+    data: list[CampusApplicationRead]
     meta: MetaInfo

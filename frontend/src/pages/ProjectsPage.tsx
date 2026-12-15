@@ -4,6 +4,7 @@ import {
   Clock,
   ExternalLink,
   FolderGit2,
+  Github,
   Layers,
   Plus,
   Rocket,
@@ -75,6 +76,21 @@ export function ProjectsPage() {
   const [customTitle, setCustomTitle] = React.useState("");
   const [customGithub, setCustomGithub] = React.useState("");
   const [draftUrls, setDraftUrls] = React.useState<Record<string, string>>({});
+  const [ghUsername, setGhUsername] = React.useState("");
+  const [ghRepos, setGhRepos] = React.useState<
+    Array<{
+      id: number;
+      name: string;
+      full_name: string;
+      description: string;
+      html_url: string;
+      language: string | null;
+      stargazers_count: number;
+      already_imported: boolean;
+    }>
+  >([]);
+  const [selectedRepoUrls, setSelectedRepoUrls] = React.useState<string[]>([]);
+  const [ghStatusMsg, setGhStatusMsg] = React.useState<string | null>(null);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -148,6 +164,61 @@ export function ProjectsPage() {
       void queryClient.invalidateQueries({ queryKey: ["projects-recommended"] });
       void queryClient.invalidateQueries({ queryKey: ["projects-student"] });
       void queryClient.invalidateQueries({ queryKey: ["progress-me"] });
+    },
+  });
+
+  const fetchGithubMutation = useMutation({
+    mutationFn: () => {
+      const qs = ghUsername.trim() ? `?username=${encodeURIComponent(ghUsername.trim())}` : "";
+      return apiRequest<
+        Array<{
+          id: number;
+          name: string;
+          full_name: string;
+          description: string;
+          html_url: string;
+          language: string | null;
+          stargazers_count: number;
+          already_imported: boolean;
+        }>
+      >(`/projects/github-repos${qs}`);
+    },
+    onSuccess: (res) => {
+      setGhRepos(res.data);
+      setSelectedRepoUrls([]);
+      setGhStatusMsg(
+        res.data.length === 0 ? "No repositories found for that account." : null
+      );
+    },
+    onError: (err) => {
+      setGhStatusMsg(err instanceof ApiError ? err.message : "Could not fetch GitHub repos.");
+    },
+  });
+
+  const importGithubMutation = useMutation({
+    mutationFn: () => {
+      const chosen = ghRepos.filter((r) => selectedRepoUrls.includes(r.html_url));
+      return apiRequest<StudentProject[]>("/projects/import-github", {
+        method: "POST",
+        body: JSON.stringify({
+          repos: chosen.map((r) => ({
+            name: r.name,
+            html_url: r.html_url,
+            description: r.description || null,
+            language: r.language || null,
+          })),
+        }),
+      });
+    },
+    onSuccess: (res) => {
+      setGhRepos((prev) =>
+        prev.map((r) =>
+          selectedRepoUrls.includes(r.html_url) ? { ...r, already_imported: true } : r
+        )
+      );
+      setSelectedRepoUrls([]);
+      setGhStatusMsg(`Imported ${res.data.length} GitHub project(s) into your public portfolio.`);
+      void queryClient.invalidateQueries({ queryKey: ["projects-student"] });
     },
   });
 
@@ -361,6 +432,96 @@ export function ProjectsPage() {
                   </Button>
                 </div>
               </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Github className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                Import Repositories from GitHub
+              </CardTitle>
+              <CardDescription>
+                Fetch from your connected GitHub account or enter any public GitHub username to
+                auto-populate portfolio projects.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  aria-label="GitHub username"
+                  placeholder="Public GitHub username (optional if GitHub OAuth linked)"
+                  value={ghUsername}
+                  onChange={(e) => setGhUsername(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={fetchGithubMutation.isPending}
+                  onClick={() => fetchGithubMutation.mutate()}
+                >
+                  <Github className="h-4 w-4" aria-hidden="true" />
+                  {fetchGithubMutation.isPending ? "Loading..." : "Fetch GitHub Repos"}
+                </Button>
+              </div>
+              {ghStatusMsg ? (
+                <p className="text-xs font-medium text-indigo-700 dark:text-cyan-300">
+                  {ghStatusMsg}
+                </p>
+              ) : null}
+              {ghRepos.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                    {ghRepos.map((repo) => (
+                      <label
+                        key={repo.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-xs hover:bg-muted/30"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Checkbox
+                            disabled={repo.already_imported}
+                            checked={
+                              repo.already_imported || selectedRepoUrls.includes(repo.html_url)
+                            }
+                            onChange={(e) =>
+                              setSelectedRepoUrls((prev) =>
+                                e.target.checked
+                                  ? [...prev, repo.html_url]
+                                  : prev.filter((u) => u !== repo.html_url)
+                              )
+                            }
+                          />
+                          <div>
+                            <span className="font-semibold text-foreground">{repo.name}</span>
+                            {repo.language ? (
+                              <span className="ml-2 text-muted-foreground">({repo.language})</span>
+                            ) : null}
+                            {repo.description ? (
+                              <p className="text-muted-foreground">{repo.description}</p>
+                            ) : null}
+                          </div>
+                        </div>
+                        {repo.already_imported ? (
+                          <Badge variant="success">Imported</Badge>
+                        ) : (
+                          <Badge variant="outline">★ {repo.stargazers_count}</Badge>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    disabled={selectedRepoUrls.length === 0 || importGithubMutation.isPending}
+                    onClick={() => importGithubMutation.mutate()}
+                  >
+                    {importGithubMutation.isPending
+                      ? "Importing..."
+                      : `Import Selected (${selectedRepoUrls.length})`}
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 

@@ -11,6 +11,9 @@ from app.schemas.health import MetaInfo
 from app.schemas.job import (
     ApplicationCreateRequest,
     ApplicationUpdateRequest,
+    CampusApplicationListResponse,
+    CampusApplicationResponse,
+    CampusApplyRequest,
     ExternalApplyClickData,
     ExternalApplyClickResponse,
     JobAlertCreateRequest,
@@ -25,7 +28,7 @@ from app.schemas.job import (
     SaveToggleData,
     SaveToggleResponse,
 )
-from app.services import job_service
+from app.services import campus_placement_service, job_service
 
 router = APIRouter(tags=["jobs-and-applications"])
 
@@ -158,6 +161,69 @@ def record_external_click(
         db, current_user, job_id
     )
     return ExternalApplyClickResponse(data=click_data, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.post(
+    "/jobs/{job_id}/campus-apply",
+    response_model=CampusApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_campus_application(
+    job_id: uuid.UUID,
+    payload: CampusApplyRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> CampusApplicationResponse:
+    """Submit a direct in-portal campus placement application with profile snapshot."""
+    item = campus_placement_service.submit_campus_application(db, current_user, job_id, payload)
+    return CampusApplicationResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/jobs/{job_id}/my-application",
+    status_code=status.HTTP_200_OK,
+)
+def get_my_campus_application(
+    job_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Fetch the authenticated student's formal campus application for a job, if any."""
+    item = campus_placement_service.get_my_campus_application(db, current_user, job_id)
+    return {"data": item, "meta": MetaInfo(request_id=_req_id(request))}
+
+
+@router.delete(
+    "/jobs/{job_id}/my-application",
+    response_model=CampusApplicationResponse,
+    status_code=status.HTTP_200_OK,
+)
+def withdraw_my_campus_application(
+    job_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> CampusApplicationResponse:
+    """Withdraw an active in-portal campus application before the opportunity deadline."""
+    item = campus_placement_service.withdraw_campus_application(db, current_user, job_id)
+    return CampusApplicationResponse(data=item, meta=MetaInfo(request_id=_req_id(request)))
+
+
+@router.get(
+    "/campus-applications/me",
+    response_model=CampusApplicationListResponse,
+    status_code=status.HTTP_200_OK,
+)
+def list_my_campus_applications(
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> CampusApplicationListResponse:
+    """List all formal campus placement applications submitted by the student."""
+    items = campus_placement_service.list_my_campus_applications(db, current_user)
+    return CampusApplicationListResponse(data=items, meta=MetaInfo(request_id=_req_id(request)))
 
 
 @router.post("/applications", response_model=JobApplicationResponse, status_code=status.HTTP_200_OK)

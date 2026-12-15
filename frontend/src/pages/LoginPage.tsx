@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
+import { OAuthButtons } from "@/components/shared/OAuthButtons";
 import { PublicFooter, PublicNavbar } from "@/components/shared/PublicNav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -185,6 +186,13 @@ export function LoginPage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>
+
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Or continue with
+              </p>
+              <OAuthButtons />
+            </div>
 
             <div className="space-y-2 border-t border-border pt-4 text-center text-sm text-muted-foreground">
               <p>
