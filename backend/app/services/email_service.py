@@ -228,10 +228,7 @@ def send_transactional_email(to_email: str, subject: str, body_text: str, action
             candidates.append("brevo")
         if settings.resend_api_key and "resend" not in candidates:
             candidates.append("resend")
-        if (
-            (settings.smtp_user and settings.smtp_password)
-            or settings.smtp_host not in ("", "localhost", "127.0.0.1")
-        ) and "smtp" not in candidates:
+        if settings.smtp_user and settings.smtp_password and "smtp" not in candidates:
             candidates.append("smtp")
 
         for idx, transport in enumerate(candidates):
