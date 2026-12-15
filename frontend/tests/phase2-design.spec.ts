@@ -66,4 +66,40 @@ test.describe("Phase 2 Design System & Protected Route Guards", () => {
     await page.getByRole("button", { name: /Create Student Account/i }).click();
     await expect(page.getByText(/Full name must be at least 2 characters/i)).toBeVisible();
   });
+
+  test("desktop workspace sidebar stays sticky on scroll and toggles visibility cleanly", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/careers");
+
+    const sidebar = page.getByRole("complementary", { name: /Primary sidebar/i });
+    await expect(sidebar).toBeVisible();
+
+    const initialBox = await sidebar.boundingBox();
+    expect(initialBox).not.toBeNull();
+    expect(initialBox!.width).toBeGreaterThan(240);
+    expect(Math.round(initialBox!.y)).toBe(0);
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.waitForTimeout(100);
+    const scrolledBox = await sidebar.boundingBox();
+    expect(scrolledBox).not.toBeNull();
+    expect(Math.round(scrolledBox!.y)).toBe(0);
+
+    await page.getByRole("button", { name: /Hide navigation sidebar/i }).click();
+    await expect
+      .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
+      .toBeLessThan(5);
+
+    await page.reload();
+    await expect
+      .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
+      .toBeLessThan(5);
+
+    await page.getByRole("button", { name: /Show navigation sidebar/i }).click();
+    await expect
+      .poll(async () => (await sidebar.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(240);
+  });
 });
