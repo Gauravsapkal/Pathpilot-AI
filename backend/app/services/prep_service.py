@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.integrations.jobs.normalizer import validate_apply_url
+from app.integrations.llm.registry import request_gemini_json
 from app.integrations.storage.s3 import PrivateObjectStorage
 from app.models.auth import User
 from app.models.career import Career, CareerSkill, RecommendationRun
@@ -514,9 +515,44 @@ def create_interview_session(
     db.add(session)
     db.flush()
 
+    ai_feedback_by_qid: dict[str, str] = {}
+    if user.ai_data_consent:
+        items_payload = [
+            {
+                "question_id": str(ans.question_id),
+                "question": q_map[ans.question_id].question_text,
+                "category": q_map[ans.question_id].category,
+                "rubric_points": list(q_map[ans.question_id].guidance_points or []),
+                "answer": ans.answer_text.strip()[:1200],
+                "self_rating": ans.self_rating,
+            }
+            for ans in payload.answers
+        ]
+        ai_eval = request_gemini_json(
+            ai_data_consent=True,
+            system_prompt=(
+                "You are PathPilot AI Interview Coach. Evaluate each student answer objectively "
+                "against its rubric checkpoints and STAR clarity. Return strict JSON "
+                "{\"feedback\": {\"<question_id>\": \"2-3 sentence constructive coaching note\"}}."
+            ),
+            user_prompt=(
+                f"Target Career: {target_career.title if target_career else 'General Tech'}\n"
+                f"Submissions: {items_payload}"
+            ),
+            max_output_tokens=1000,
+            temperature=0.25,
+        )
+        raw_feedback = ai_eval.get("feedback") if ai_eval else None
+        if isinstance(raw_feedback, dict):
+            for qid, note in raw_feedback.items():
+                if isinstance(note, str) and note.strip():
+                    ai_feedback_by_qid[str(qid)] = note.strip()[:800]
+
     for ans in payload.answers:
         question = q_map[ans.question_id]
-        feedback = _evaluate_practice_answer(ans.answer_text, list(question.guidance_points or []))
+        feedback = ai_feedback_by_qid.get(str(question.id)) or _evaluate_practice_answer(
+            ans.answer_text, list(question.guidance_points or [])
+        )
         db.add(
             InterviewAnswer(
                 session_id=session.id,

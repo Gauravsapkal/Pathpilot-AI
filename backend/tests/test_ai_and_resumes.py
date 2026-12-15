@@ -273,3 +273,126 @@ def test_resume_pdf_validation_extraction_ephemeral_and_ownership(
         == 204
     )
     assert len(client.get("/api/v1/resumes/analyses", headers=headers_a).json()["data"]) == 0
+
+
+def test_gemini_ai_status_autofill_json_and_model_fallback(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.schemas.profile import ResumeAutofillData, SkillItemInput
+    from app.services.resume_autofill_parser import enhance_autofill_with_gemini
+
+    headers = _verified_student(client, "gemini_full@example.edu")
+
+    # 1. Without Gemini configured -> status reports rules_demo cleanly
+    monkeypatch.setenv("LLM_PROVIDER", "rules_demo")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    get_settings.cache_clear()
+
+    status_unconfigured = client.get("/api/v1/ai/status", headers=headers)
+    assert status_unconfigured.status_code == 200
+    assert status_unconfigured.json()["data"]["gemini_configured"] is False
+    assert status_unconfigured.json()["data"]["active_provider_mode"] == "rules_demo"
+
+    # 2. With Gemini configured but consent disabled -> active_provider_mode stays rules_demo
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-live-key")
+    get_settings.cache_clear()
+    status_no_consent = client.get("/api/v1/ai/status", headers=headers)
+    assert status_no_consent.status_code == 200
+    assert status_no_consent.json()["data"]["gemini_configured"] is True
+    assert status_no_consent.json()["data"]["active_provider_mode"] == "rules_demo"
+
+    # Enable consent -> live gemini active across all capabilities
+    assert (
+        client.patch(
+            "/api/v1/users/me/preferences",
+            headers=headers,
+            json={"ai_data_consent": True},
+        ).status_code
+        == 200
+    )
+    status_live = client.get("/api/v1/ai/status", headers=headers)
+    assert status_live.status_code == 200
+    assert status_live.json()["data"]["active_provider_mode"] == "gemini"
+    assert "resume_autofill" in status_live.json()["data"]["enabled_capabilities"]
+
+    # 3. Model 404 fallback + JSON extraction merge in resume autofill
+    requested_urls: list[str] = []
+
+    sample_gemini_json = {
+        "full_name": "Kiran Deshmukh",
+        "education_level": "undergraduate",
+        "institution": "COEP Technological University",
+        "branch": "Computer Science",
+        "graduation_year": 2026,
+        "location": "Pune, India",
+        "skills": [
+            {"name": "FastAPI", "proficiency": "advanced"},
+            {"name": "Docker", "proficiency": "intermediate"},
+        ],
+        "projects": [
+            {
+                "title": "AI Career Copilot",
+                "description": "Built FastAPI + React app",
+                "url": "https://github.com/kiran/copilot",
+            }
+        ],
+        "experience": [
+            {
+                "role": "Backend Intern",
+                "organization": "CloudLabs",
+                "duration": "May 2025 - Jul 2025",
+            }
+        ],
+        "target_roles": ["Backend Engineer"],
+    }
+
+    def _model_fallback_handler(request: httpx.Request) -> httpx.Response:
+        requested_urls.append(str(request.url))
+        if "gemini-2.5-flash" in str(request.url):
+            return httpx.Response(404, json={"error": {"message": "not found"}})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": f"```json\n{json.dumps(sample_gemini_json)}\n```"}
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    baseline = ResumeAutofillData(
+        full_name="Kiran Deshmukh",
+        skills=[SkillItemInput(name="Python", proficiency="intermediate")],
+        source_file_name="kiran.pdf",
+        source_file_type="pdf",
+    )
+    # Without consent -> never calls Gemini
+    unchanged = enhance_autofill_with_gemini(
+        "Resume text",
+        baseline,
+        ai_data_consent=False,
+    )
+    assert unchanged.parser_mode == "rules_local"
+
+    with httpx.Client(transport=httpx.MockTransport(_model_fallback_handler)) as mock_client:
+        enhanced = enhance_autofill_with_gemini(
+            "Kiran Deshmukh\nCOEP Technological University\nFastAPI Docker",
+            baseline,
+            ai_data_consent=True,
+            http_client=mock_client,
+        )
+
+    assert len(requested_urls) == 2
+    assert "gemini-2.5-flash" in requested_urls[0]
+    assert "gemini-2.0-flash" in requested_urls[1]
+    assert enhanced.parser_mode == "gemini_ai"
+    assert enhanced.institution == "COEP Technological University"
+    assert [s.name for s in enhanced.skills] == ["Python", "FastAPI", "Docker"]
+    assert enhanced.experience[0].organization == "CloudLabs"
+    get_settings.cache_clear()

@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Lock, LogOut, ShieldCheck } from "lucide-react";
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -25,6 +25,19 @@ export function SettingsPage() {
       setAiConsent(user.ai_data_consent);
     }
   }, [user]);
+
+  const aiStatusQuery = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: () =>
+      apiRequest<{
+        configured_provider: string;
+        active_provider_mode: string;
+        gemini_configured: boolean;
+        model: string;
+      }>("/ai/status"),
+    staleTime: 60_000,
+  });
+  const aiStatus = aiStatusQuery.data?.data;
 
   const consentMutation = useMutation({
     mutationFn: (nextConsent: boolean) =>
@@ -81,11 +94,15 @@ export function SettingsPage() {
                 <ShieldCheck className="h-5 w-5 text-indigo-600" aria-hidden="true" />
                 Privacy &amp; External AI Data Controls
               </CardTitle>
-              <Badge variant="success">Live Setting</Badge>
+              <Badge variant={aiStatus?.gemini_configured ? "success" : "secondary"}>
+                {aiStatus?.gemini_configured
+                  ? `Gemini Ready (${aiStatus.model})`
+                  : "Rules Demo Mode"}
+              </Badge>
             </div>
             <CardDescription>
-              Explicit opt-in is required before any minimized profile context is sent to external
-              LLM providers.
+              Explicit opt-in is required before resume text, practice interview answers, or
+              minimized career context are sent to external LLM providers (Google Gemini).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

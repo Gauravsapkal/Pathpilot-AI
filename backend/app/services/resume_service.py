@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.integrations.jobs.normalizer import extract_required_skills
+from app.integrations.llm.registry import request_gemini_json
 from app.integrations.storage.s3 import PrivateObjectStorage
 from app.models.ai import ResumeAnalysis
 from app.models.auth import User
@@ -20,7 +21,11 @@ from app.schemas.ai import ResumeAnalysisRead
 from app.schemas.profile import ResumeAutofillData, ResumeAutofillPreviewData
 from app.services import profile_service
 from app.services.career_seed import ensure_default_careers
-from app.services.resume_autofill_parser import extract_resume_text, parse_autofill_from_text
+from app.services.resume_autofill_parser import (
+    enhance_autofill_with_gemini,
+    extract_resume_text,
+    parse_autofill_from_text,
+)
 
 _EDU_LINE_RE = re.compile(
     r"\b(b\.?tech|b\.?e\.?|b\.?sc|m\.?tech|m\.?sc|bca|mca|diploma|bachelor|master|"
@@ -198,6 +203,11 @@ def analyze_resume_pdf(
         filename=safe_filename,
         file_type=file_type,
     )
+    autofill_payload = enhance_autofill_with_gemini(
+        extracted_text,
+        autofill_payload,
+        ai_data_consent=bool(user.ai_data_consent),
+    )
 
     extracted_lower = {s.lower() for s in extracted_skills}
     missing_keywords: list[str] = []
@@ -241,6 +251,38 @@ def analyze_resume_pdf(
             "Strong canonical coverage—quantify impact with metrics (latency, accuracy, users) "
             "on your top 2 projects."
         )
+
+    if user.ai_data_consent:
+        ai_suggestions = request_gemini_json(
+            ai_data_consent=True,
+            system_prompt=(
+                "You are PathPilot AI Resume Coach. Return strict JSON "
+                '{"suggestions": [str]} with 3 to 4 concise, actionable, '
+                "student-friendly resume improvements grounded ONLY in the anonymized "
+                "skills, missing keywords, and target career metadata provided."
+            ),
+            user_prompt=(
+                f"Target Career: "
+                f"{target_career.title if target_career else 'General Software/Tech'}\n"
+                f"Extracted Skills ({len(extracted_skills)}): "
+                f"{', '.join(extracted_skills[:20]) or 'none'}\n"
+                f"Missing Target Keywords: {', '.join(missing_keywords[:12]) or 'none'}\n"
+                f"Education lines detected: {len(extracted_education)}\n"
+                f"Projects detected: {len(extracted_projects)}\n"
+                f"Baseline overlap: {overlap_pct}%"
+            ),
+            max_output_tokens=500,
+            temperature=0.3,
+        )
+        raw_suggestions = ai_suggestions.get("suggestions") if ai_suggestions else None
+        if isinstance(raw_suggestions, list):
+            cleaned_ai = [
+                str(s).strip()[:280]
+                for s in raw_suggestions
+                if isinstance(s, str) and s.strip()
+            ][:4]
+            if cleaned_ai:
+                suggestions = cleaned_ai
 
     storage_key: str | None = None
     pdf_retained = False
@@ -355,6 +397,11 @@ def preview_resume_autofill(
             extract_skills_fn=_extract_skills_with_spacy,
             filename=safe_name,
             file_type=file_type,
+        )
+        extracted = enhance_autofill_with_gemini(
+            text,
+            extracted,
+            ai_data_consent=bool(user.ai_data_consent),
         )
     else:
         raise HTTPException(

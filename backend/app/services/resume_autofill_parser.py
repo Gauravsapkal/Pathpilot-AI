@@ -3,11 +3,13 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal
 
+import httpx
 import pymupdf
 from fastapi import HTTPException, status
 
+from app.integrations.llm.registry import request_gemini_json
 from app.schemas.auth import EducationLevel
 from app.schemas.profile import (
     ExperienceEntry,
@@ -351,7 +353,7 @@ def parse_autofill_from_text(
     experience_out = _parse_experience(buckets["experience"])
     target_roles = [role for role in _ROLE_KEYWORDS if role.lower() in text.lower()][:5]
 
-    return ResumeAutofillData(
+    candidate = ResumeAutofillData(
         full_name=_detect_name(lines),
         detected_email=email_match.group(0) if email_match else None,
         phone=phone_match.group(0).strip()[:40] if phone_match else None,
@@ -365,6 +367,166 @@ def parse_autofill_from_text(
         projects=projects_out,
         experience=experience_out,
         target_roles=target_roles,
+        parser_mode="rules_local",
         source_file_name=filename[:255],
         source_file_type=file_type,
     )
+    candidate.missing_fields = _compute_missing_fields(candidate)
+    return candidate
+
+
+_VALID_EDU_LEVELS: set[str] = {
+    "class_10",
+    "class_12",
+    "diploma",
+    "undergraduate",
+    "postgraduate",
+    "graduate_fresher",
+}
+_VALID_PROFICIENCIES: set[str] = {"beginner", "intermediate", "advanced"}
+
+
+def _compute_missing_fields(data: ResumeAutofillData) -> list[str]:
+    missing: list[str] = []
+    if not data.full_name:
+        missing.append("full_name")
+    if not data.institution:
+        missing.append("institution")
+    if not data.branch:
+        missing.append("branch")
+    if data.graduation_year is None:
+        missing.append("graduation_year")
+    if not data.location:
+        missing.append("location")
+    if not data.skills:
+        missing.append("skills")
+    if not data.projects:
+        missing.append("projects")
+    if not data.experience:
+        missing.append("experience")
+    return missing
+
+
+def enhance_autofill_with_gemini(
+    text: str,
+    baseline: ResumeAutofillData,
+    *,
+    ai_data_consent: bool,
+    http_client: httpx.Client | None = None,
+) -> ResumeAutofillData:
+    """Enhance rule-based resume extraction with Gemini JSON when consented and active."""
+    if not ai_data_consent:
+        return baseline
+
+    system_prompt = (
+        "You are a precision resume parser. Extract ONLY facts explicitly present in the "
+        "resume text. Never invent, guess, or fabricate values. If a field is not stated in the "
+        "text, set it to null or []. Return a strict JSON object with keys: "
+        "full_name (string|null), education_level (one of class_10, class_12, diploma, "
+        "undergraduate, postgraduate, graduate_fresher, or null), institution (string|null), "
+        "branch (string|null), graduation_year (int 2000-2040 or null), location (string|null), "
+        "skills (list of {name, proficiency} where proficiency is beginner|intermediate|advanced), "
+        "interests (list of strings), projects (list of {title, description, url}), "
+        "experience (list of {role, organization, duration}), target_roles (list of strings)."
+    )
+    raw_json = request_gemini_json(
+        ai_data_consent=ai_data_consent,
+        system_prompt=system_prompt,
+        user_prompt=f"Resume text:\n{text[:6500]}",
+        max_output_tokens=1400,
+        temperature=0.1,
+        http_client=http_client,
+    )
+    if not raw_json:
+        return baseline
+
+    def _clean_str(val: Any, limit: int) -> str | None:
+        if isinstance(val, str):
+            s = val.strip()
+            return s[:limit] if s else None
+        return None
+
+    merged = baseline.model_copy(deep=True)
+    merged.full_name = merged.full_name or _clean_str(raw_json.get("full_name"), 150)
+
+    edu_lvl = raw_json.get("education_level")
+    if isinstance(edu_lvl, str) and edu_lvl in _VALID_EDU_LEVELS:
+        merged.education_level = edu_lvl  # type: ignore[assignment]
+
+    merged.institution = merged.institution or _clean_str(raw_json.get("institution"), 200)
+    merged.branch = merged.branch or _clean_str(raw_json.get("branch"), 120)
+    merged.location = merged.location or _clean_str(raw_json.get("location"), 150)
+
+    raw_year = raw_json.get("graduation_year")
+    if merged.graduation_year is None and isinstance(raw_year, int) and 2000 <= raw_year <= 2040:
+        merged.graduation_year = raw_year
+
+    # Merge skills deduplicating case-insensitively
+    skill_map: dict[str, SkillItemInput] = {s.name.lower(): s for s in merged.skills}
+    raw_skills = raw_json.get("skills")
+    if isinstance(raw_skills, list):
+        for item in raw_skills:
+            if len(skill_map) >= 40:
+                break
+            if isinstance(item, dict):
+                name = _clean_str(item.get("name"), 80)
+                prof = str(item.get("proficiency") or "intermediate").lower()
+                if prof not in _VALID_PROFICIENCIES:
+                    prof = "intermediate"
+            elif isinstance(item, str):
+                name = _clean_str(item, 80)
+                prof = "intermediate"
+            else:
+                continue
+            if name and name.lower() not in skill_map:
+                skill_map[name.lower()] = SkillItemInput(name=name, proficiency=prof)  # type: ignore[arg-type]
+    merged.skills = list(skill_map.values())
+
+    # Merge projects
+    proj_map: dict[str, ProjectEntry] = {p.title.lower(): p for p in merged.projects}
+    raw_projects = raw_json.get("projects")
+    if isinstance(raw_projects, list):
+        for item in raw_projects:
+            if len(proj_map) >= 15 or not isinstance(item, dict):
+                continue
+            title = _clean_str(item.get("title"), 150)
+            desc = _clean_str(item.get("description"), 600) or (title or "")
+            url = _clean_str(item.get("url"), 300)
+            if url and not url.lower().startswith(("http://", "https://")):
+                url = None
+            if title and title.lower() not in proj_map:
+                proj_map[title.lower()] = ProjectEntry(title=title, description=desc, url=url)
+    merged.projects = list(proj_map.values())
+
+    # Merge experience
+    exp_seen = {(e.role.lower(), e.organization.lower()) for e in merged.experience}
+    raw_exp = raw_json.get("experience")
+    if isinstance(raw_exp, list):
+        for item in raw_exp:
+            if len(merged.experience) >= 15 or not isinstance(item, dict):
+                continue
+            role = _clean_str(item.get("role"), 120)
+            org = _clean_str(item.get("organization"), 150) or "Organization"
+            dur = _clean_str(item.get("duration"), 80) or ""
+            if role and (role.lower(), org.lower()) not in exp_seen:
+                exp_seen.add((role.lower(), org.lower()))
+                merged.experience.append(ExperienceEntry(role=role, organization=org, duration=dur))
+
+    for list_field, attr, limit in (
+        ("interests", "interests", 20),
+        ("target_roles", "target_roles", 10),
+    ):
+        existing_vals = list(getattr(merged, attr))
+        seen_vals = {v.lower() for v in existing_vals}
+        raw_vals = raw_json.get(list_field)
+        if isinstance(raw_vals, list):
+            for v in raw_vals:
+                cleaned_v = _clean_str(v, 80)
+                if cleaned_v and cleaned_v.lower() not in seen_vals and len(existing_vals) < limit:
+                    seen_vals.add(cleaned_v.lower())
+                    existing_vals.append(cleaned_v)
+        setattr(merged, attr, existing_vals)
+
+    merged.parser_mode = "gemini_ai"
+    merged.missing_fields = _compute_missing_fields(merged)
+    return merged

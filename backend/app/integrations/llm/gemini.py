@@ -40,6 +40,27 @@ def _format_context_block(context: LLMContext | None) -> str:
     return "Minimized Context (PII removed):\n" + "\n".join(parts)
 
 
+def _model_candidates(configured_model: str) -> list[str]:
+    ordered = [configured_model.strip(), "gemini-2.5-flash", "gemini-2.0-flash"]
+    seen: list[str] = []
+    for m in ordered:
+        if m and m not in seen:
+            seen.append(m)
+    return seen
+
+
+def _strip_json_fences(raw_text: str) -> str:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    return cleaned
+
+
 class GeminiProvider(LLMProvider):
     """Server-side Google Gemini API adapter with strict timeout and token caps."""
 
@@ -48,6 +69,82 @@ class GeminiProvider(LLMProvider):
     def __init__(self, *, client: httpx.Client | None = None) -> None:
         self._client = client
 
+    def _post_generate_content(
+        self,
+        *,
+        body: dict[str, Any],
+        timeout: float = 20.0,
+    ) -> tuple[str, int | None]:
+        settings = get_settings()
+        if not settings.gemini_api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured")
+
+        owns_client = self._client is None
+        http = self._client or httpx.Client(timeout=timeout)
+        try:
+            last_error: Exception | None = None
+            for model in _model_candidates(settings.gemini_model):
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:generateContent"
+                )
+                response = http.post(
+                    url,
+                    params={"key": settings.gemini_api_key},
+                    json=body,
+                    headers={"Content-Type": "application/json"},
+                )
+                if response.status_code == 404:
+                    last_error = httpx.HTTPStatusError(
+                        f"Model {model} not found",
+                        request=response.request,
+                        response=response,
+                    )
+                    continue
+                response.raise_for_status()
+                data = response.json()
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    raise RuntimeError("Gemini returned empty candidates")
+                parts = candidates[0].get("content", {}).get("parts", [])
+                text = "\n".join(str(p.get("text", "")) for p in parts if p.get("text")).strip()
+                if not text:
+                    raise RuntimeError("Gemini returned blank response text")
+                usage = data.get("usageMetadata") or {}
+                total_tokens = usage.get("totalTokenCount")
+                tokens = int(total_tokens) if isinstance(total_tokens, int) else None
+                return text, tokens
+            if last_error is not None:
+                raise last_error
+            raise RuntimeError("No Gemini model candidates available")
+        finally:
+            if owns_client:
+                http.close()
+
+    def generate_structured_json(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        max_output_tokens: int = 1200,
+        temperature: float = 0.15,
+    ) -> tuple[dict[str, Any], int | None]:
+        """Request strict JSON output from Gemini for structured parsing and coaching tasks."""
+        body: dict[str, Any] = {
+            "systemInstruction": {"parts": [{"text": system_prompt[:3000]}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt[:8000]}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": max_output_tokens,
+                "responseMimeType": "application/json",
+            },
+        }
+        raw_text, tokens = self._post_generate_content(body=body, timeout=25.0)
+        parsed = json.loads(_strip_json_fences(raw_text))
+        if not isinstance(parsed, dict):
+            raise ValueError("Expected JSON object from Gemini")
+        return parsed, tokens
+
     def generate_reply(
         self,
         *,
@@ -55,10 +152,6 @@ class GeminiProvider(LLMProvider):
         history: list[LLMMessage],
         context: LLMContext | None,
     ) -> LLMCompletionResult:
-        settings = get_settings()
-        if not settings.gemini_api_key:
-            raise RuntimeError("GEMINI_API_KEY is not configured")
-
         contents: list[dict[str, Any]] = []
         for msg in history[-6:]:
             role = "model" if msg.role == "assistant" else "user"
@@ -75,41 +168,13 @@ class GeminiProvider(LLMProvider):
                 "maxOutputTokens": 700,
             },
         }
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.gemini_model}:generateContent"
+        text, tokens = self._post_generate_content(body=body, timeout=20.0)
+        return LLMCompletionResult(
+            content=text,
+            provider_used=self.provider_key,
+            is_fallback=False,
+            tokens_used=tokens,
         )
-
-        owns_client = self._client is None
-        http = self._client or httpx.Client(timeout=20.0)
-        try:
-            response = http.post(
-                url,
-                params={"key": settings.gemini_api_key},
-                json=body,
-                headers={"Content-Type": "application/json"},
-            )
-            response.raise_for_status()
-            data = response.json()
-            candidates = data.get("candidates") or []
-            if not candidates:
-                raise RuntimeError("Gemini returned empty candidates")
-            parts = candidates[0].get("content", {}).get("parts", [])
-            text = "\n".join(str(p.get("text", "")) for p in parts if p.get("text")).strip()
-            if not text:
-                raise RuntimeError("Gemini returned blank response text")
-
-            usage = data.get("usageMetadata") or {}
-            total_tokens = usage.get("totalTokenCount")
-            return LLMCompletionResult(
-                content=text,
-                provider_used=self.provider_key,
-                is_fallback=False,
-                tokens_used=int(total_tokens) if isinstance(total_tokens, int) else None,
-            )
-        finally:
-            if owns_client:
-                http.close()
 
     def stream_reply(
         self,

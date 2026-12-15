@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import require_verified_user
 from app.core.rate_limit import enforce_rate_limit
 from app.db.session import get_db
+from app.integrations.llm.registry import get_ai_runtime_status
 from app.models.auth import User
 from app.schemas.ai import (
     ConversationCreateRequest,
@@ -26,6 +27,18 @@ router = APIRouter(tags=["ai-assistant-and-resumes"])
 
 def _req_id(request: Request) -> str:
     return getattr(request.state, "request_id", "-")
+
+
+@router.get("/ai/status", status_code=status.HTTP_200_OK)
+def get_ai_status(
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+) -> dict[str, object]:
+    """Return active AI provider readiness (without exposing keys) for UI disclosure."""
+    return {
+        "data": get_ai_runtime_status(bool(current_user.ai_data_consent)),
+        "meta": MetaInfo(request_id=_req_id(request)),
+    }
 
 
 @router.post(

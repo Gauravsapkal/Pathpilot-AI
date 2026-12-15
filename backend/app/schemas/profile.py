@@ -103,6 +103,8 @@ class ResumeAutofillData(BaseModel):
     projects: list[ProjectEntry] = Field(default_factory=list, max_length=15)
     experience: list[ExperienceEntry] = Field(default_factory=list, max_length=15)
     target_roles: list[str] = Field(default_factory=list, max_length=10)
+    missing_fields: list[str] = Field(default_factory=list, max_length=12)
+    parser_mode: Literal["rules_local", "gemini_ai"] = "rules_local"
     source_file_name: str | None = Field(default=None, max_length=255)
     source_file_type: Literal["pdf", "docx"] | None = None
 

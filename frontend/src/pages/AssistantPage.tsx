@@ -42,6 +42,15 @@ interface AIConversationDetail extends AIConversationSummary {
   messages: AIMessage[];
 }
 
+interface AIRuntimeStatus {
+  configured_provider: string;
+  active_provider_mode: string;
+  gemini_configured: boolean;
+  model: string;
+  ai_data_consent: boolean;
+  enabled_capabilities: string[];
+}
+
 const QUICK_PROMPTS = [
   "How should I close my missing skills over the next 4 weeks?",
   "Give me 3 strong resume bullet tips for student projects.",
@@ -68,6 +77,13 @@ export function AssistantPage() {
     queryKey: ["ai-conversations"],
     queryFn: () => apiRequest<AIConversationSummary[]>("/ai/conversations"),
   });
+
+  const aiStatusQuery = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: () => apiRequest<AIRuntimeStatus>("/ai/status"),
+    staleTime: 60_000,
+  });
+  const aiStatus = aiStatusQuery.data?.data;
 
   const conversations = conversationsQuery.data?.data ?? [];
   const activeId = selectedConvId ?? conversations[0]?.id ?? null;
@@ -169,12 +185,18 @@ export function AssistantPage() {
           <div>
             <p className="font-semibold text-foreground">
               {user?.ai_data_consent
-                ? "AI Data Consent Enabled (PII-Minimized Career Context Active)"
+                ? aiStatus?.active_provider_mode === "gemini"
+                  ? `Google Gemini Live (${aiStatus.model})`
+                  : aiStatus && !aiStatus.gemini_configured
+                    ? "AI Data Consent Enabled · Server Running in Rules Demo Mode"
+                    : "AI Data Consent Enabled (PII-Minimized Career Context Active)"
                 : "Privacy Mode Active — Rules-Based Local Guidance"}
             </p>
             <p className="text-xs text-muted-foreground">
               {user?.ai_data_consent
-                ? "Only skills, education tier, and target career metadata are shared; personal identity (name, email, institution) is stripped."
+                ? aiStatus && !aiStatus.gemini_configured
+                  ? "Add GEMINI_API_KEY in backend environment variables to activate live Gemini responses across chat, resume autofill, and interview coaching."
+                  : "Only skills, education tier, and target career metadata are shared; personal identity (name, email, institution) is stripped."
                 : "Personal profile context is never sent to external LLMs while consent is off. Responses run cleanly in local rules-based demo mode."}
             </p>
           </div>

@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 
@@ -104,6 +105,65 @@ def resolve_active_provider_label(ai_data_consent: bool) -> str:
     if settings.openai_api_key:
         return "openai_compatible"
     return "rules_demo"
+
+
+def get_ai_runtime_status(ai_data_consent: bool) -> dict[str, object]:
+    """Return non-sensitive AI runtime status for UI badges and readiness checks."""
+    settings = get_settings()
+    configured = "rules_demo"
+    if settings.llm_provider == "gemini" and settings.gemini_api_key:
+        configured = "gemini"
+    elif settings.llm_provider == "openai_compatible" and settings.openai_api_key:
+        configured = "openai_compatible"
+    elif settings.gemini_api_key:
+        configured = "gemini"
+    elif settings.openai_api_key:
+        configured = "openai_compatible"
+
+    active = resolve_active_provider_label(ai_data_consent)
+    model_name = (
+        settings.gemini_model
+        if configured == "gemini"
+        else (settings.openai_model if configured == "openai_compatible" else "rules-fallback-v1")
+    )
+    return {
+        "configured_provider": configured,
+        "active_provider_mode": active,
+        "gemini_configured": bool(settings.gemini_api_key),
+        "model": model_name,
+        "ai_data_consent": ai_data_consent,
+        "enabled_capabilities": [
+            "career_assistant",
+            "resume_analysis",
+            "resume_autofill",
+            "interview_coaching",
+        ],
+    }
+
+
+def request_gemini_json(
+    *,
+    ai_data_consent: bool,
+    system_prompt: str,
+    user_prompt: str,
+    max_output_tokens: int = 1200,
+    temperature: float = 0.15,
+    http_client: httpx.Client | None = None,
+) -> dict[str, Any] | None:
+    """Invoke Gemini structured JSON safely when consent and key are active, else return None."""
+    if resolve_active_provider_label(ai_data_consent) != "gemini":
+        return None
+    try:
+        payload, _tokens = GeminiProvider(client=http_client).generate_structured_json(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            max_output_tokens=max_output_tokens,
+            temperature=temperature,
+        )
+        return payload
+    except Exception as exc:
+        logger.warning("Gemini structured JSON call failed; using rule fallback: %s", exc)
+        return None
 
 
 def generate_assistant_reply(

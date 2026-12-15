@@ -27,6 +27,8 @@ export interface ResumeAutofillData {
   projects: Array<{ title: string; description: string; url?: string | null }>;
   experience: Array<{ role: string; organization: string; duration: string }>;
   target_roles: string[];
+  missing_fields?: string[];
+  parser_mode?: "rules_local" | "gemini_ai";
   source_file_name?: string | null;
   source_file_type?: "pdf" | "docx" | null;
 }
@@ -196,6 +198,11 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
                 onChange={handleFileChange}
                 className="block w-full rounded-xl border border-input bg-card/80 px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary/20"
               />
+              <p className="text-[11px] text-muted-foreground">
+                Upload your resume and let PathPilot AI extract structured details. AI-assisted
+                extraction with Gemini only runs if you opted into AI &amp; Data Consent in
+                Settings; otherwise local rule-based parsing runs privately on-server.
+              </p>
             </div>
 
             {fileError || previewMutation.isError ? (
@@ -225,11 +232,14 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-200/70 bg-cyan-50/60 px-3.5 py-2.5 text-xs dark:border-cyan-400/25 dark:bg-cyan-500/10">
-              <div className="flex items-center gap-2 font-medium text-foreground">
+              <div className="flex flex-wrap items-center gap-2 font-medium text-foreground">
                 <Sparkles className="h-4 w-4 text-cyan-600 dark:text-cyan-300" aria-hidden="true" />
                 <span>
                   Extracted from {extracted.source_file_name || "resume"}
                 </span>
+                <Badge variant={extracted.parser_mode === "gemini_ai" ? "purple" : "secondary"}>
+                  {extracted.parser_mode === "gemini_ai" ? "Gemini AI Enhanced" : "Local Parser"}
+                </Badge>
               </div>
               {previewMeta && previewMeta.existing.length > 0 ? (
                 <Badge variant="outline">
@@ -237,6 +247,12 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
                 </Badge>
               ) : null}
             </div>
+            {extracted.missing_fields && extracted.missing_fields.length > 0 ? (
+              <p className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                Not found in resume: {extracted.missing_fields.join(", ")}. You can fill any missing
+                details manually below before applying.
+              </p>
+            ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
