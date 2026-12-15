@@ -18,6 +18,8 @@ from app.schemas.ai import (
     MessageListResponse,
     ResumeAnalysisListResponse,
     ResumeAnalysisResponse,
+    ResumeTailorRequest,
+    ResumeTailorResponse,
     SendMessageResponse,
 )
 from app.schemas.health import MetaInfo
@@ -231,3 +233,26 @@ def delete_resume(
 ) -> None:
     """Delete an owned resume analysis and any retained private PDF object."""
     resume_service.delete_resume_analysis(db, current_user, analysis_id)
+
+
+@router.post(
+    "/resumes/tailor",
+    response_model=ResumeTailorResponse,
+    status_code=status.HTTP_200_OK,
+)
+def tailor_resume(
+    payload: ResumeTailorRequest,
+    request: Request,
+    current_user: User = Depends(require_verified_user),
+    db: Session = Depends(get_db),
+) -> ResumeTailorResponse:
+    """Generate a tailored, ATS-ready resume integrating selected target role skills."""
+    enforce_rate_limit(
+        request,
+        scope="resume_tailor",
+        limit=20,
+        window_seconds=3600,
+        identifier=str(current_user.id),
+    )
+    tailored = resume_service.tailor_resume(db, current_user, payload)
+    return ResumeTailorResponse(data=tailored, meta=MetaInfo(request_id=_req_id(request)))

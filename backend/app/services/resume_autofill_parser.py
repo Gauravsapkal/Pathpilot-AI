@@ -96,6 +96,109 @@ def _classify_header(line: str) -> str | None:
     return None
 
 
+_NON_RESUME_PATTERNS: list[re.Pattern[str]] = [
+    re.compile(r"\b(?:max(?:imum)?|total)\s*marks\s*[:\-]?\s*\d+", re.I),
+    re.compile(r"\btime\s*(?:allowed|duration)\s*[:\-]?\s*\d+", re.I),
+    re.compile(r"\b(?:question\s*paper|model\s*paper|sample\s*paper)\b", re.I),
+    re.compile(
+        r"\b(?:university|semester|mid[\s-]*term|end[\s-]*sem(?:ester)?|board)\s+exam(?:ination)?\b",
+        re.I,
+    ),
+    re.compile(r"\b(?:attempt|answer)\s+(?:any|all)\s+\d*\s*(?:questions?|following)?\b", re.I),
+    re.compile(r"\ball\s+questions\s+carry\s+(?:equal\s+)?marks\b", re.I),
+    re.compile(r"\binstructions\s+to\s+(?:the\s+)?candidates\b", re.I),
+    re.compile(r"(?:^|\n)\s*q\.?\s*[1-9]\b[\).:\s]", re.I),
+    re.compile(r"\[\s*\d+\s*marks?\s*\]|\(\s*\d+\s*marks?\s*\)", re.I),
+    re.compile(r"\b(?:course\s*code|subject\s*code|seat\s*no\.?|prn\s*no\.?)\b", re.I),
+    re.compile(r"\b(?:tax\s*invoice|invoice\s*(?:no|number)|bill\s*to|gstin|subtotal)\b", re.I),
+    re.compile(r"\b(?:course\s+outcomes|unit\s+[1-6]\s*[:\-]|module\s+[1-6]\s*[:\-])\b", re.I),
+]
+
+_QUESTION_PROMPT_LINE_RE = re.compile(
+    r"^\s*(?:q\.?\s*\d+|\d+[\).]|[a-d][\).])\s*(?:what|why|how|define|explain|describe|"
+    r"compare|differentiate|write|derive|solve|calculate|discuss|state|list)\b",
+    re.I,
+)
+
+
+def validate_is_resume_document(
+    text: str,
+    *,
+    matched_skill_count: int = 0,
+) -> None:
+    """Reject question papers, exam sheets, invoices, and non-resume uploads with HTTP 422."""
+    words = re.findall(r"[A-Za-z0-9_+#.-]+", text)
+    if len(words) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "The uploaded file contains too little readable text to analyze as a resume. "
+                "Please upload a text-based CV/Resume PDF or DOCX."
+            ),
+        )
+
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines() if line.strip()]
+    sections_found: set[str] = set()
+    question_prompt_lines = 0
+    for line in lines:
+        sec = _classify_header(line)
+        if sec:
+            sections_found.add(sec)
+        if _QUESTION_PROMPT_LINE_RE.match(line):
+            question_prompt_lines += 1
+
+    non_resume_hits = sum(1 for pat in _NON_RESUME_PATTERNS if pat.search(text))
+    if question_prompt_lines >= 2:
+        non_resume_hits += 2
+    if text.count("?") >= 4:
+        non_resume_hits += 1
+
+    # Positive resume evidence signals
+    evidence_score = 0
+    if len(sections_found) >= 2:
+        evidence_score += 3
+    elif len(sections_found) == 1:
+        evidence_score += 1
+    if _EMAIL_RE.search(text) or _PHONE_RE.search(text[:1000]):
+        evidence_score += 1
+    if re.search(r"linkedin\.com|github\.com", text, re.I):
+        evidence_score += 1
+    if re.search(
+        r"\b(b\.?tech|m\.?tech|b\.?e\.?|b\.?sc|bca|mca|cgpa|gpa|bachelor|master|diploma)\b",
+        text,
+        re.I,
+    ):
+        evidence_score += 1
+    if matched_skill_count >= 2:
+        evidence_score += 1
+    if re.search(
+        r"\b(built|developed|engineered|designed|implemented|internship|experience|projects)\b",
+        text,
+        re.I,
+    ):
+        evidence_score += 1
+
+    if non_resume_hits >= 2 and (len(sections_found) < 2 or non_resume_hits >= evidence_score):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "This file appears to be an exam/question paper or non-resume document rather "
+                "than a CV/Resume. Please upload a valid resume PDF or DOCX containing your "
+                "Education, Skills, Projects, or Experience."
+            ),
+        )
+
+    if evidence_score < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                "This document does not appear to be a valid resume (missing standard resume "
+                "sections like Education, Skills, Projects, or Experience). Please upload an "
+                "actual resume PDF or DOCX."
+            ),
+        )
+
+
 def extract_resume_text(
     file_bytes: bytes,
     filename: str,

@@ -1,11 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileText, ShieldCheck, Sparkles, Trash2, UploadCloud } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+  Wand2,
+} from "lucide-react";
 import * as React from "react";
 
 import {
   type ResumeAutofillData,
   ResumeAutofillModal,
 } from "@/components/profile/ResumeAutofillModal";
+import { ResumeBuilderStudio } from "@/components/resume/ResumeBuilderStudio";
 import { AppShell } from "@/components/shared/AppShell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
@@ -15,11 +26,46 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { ApiError, apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { type CareerSummary } from "@/pages/CareersPage";
 
-interface ResumeAnalysisItem {
+export interface ResumeSectionDiagnostic {
+  section: string;
+  status: "strong" | "needs_work" | "missing";
+  summary: string;
+  recommendation: string;
+}
+
+export interface MissingSkillRecommendation {
+  skill: string;
+  priority: "core" | "recommended";
+  integration_tip: string;
+}
+
+export interface BulletUpgradeSuggestion {
+  original: string;
+  improved: string;
+  reason: string;
+}
+
+export interface ResumeProReport {
+  document_verdict: string;
+  overall_score: number;
+  role_skill_match_pct: number;
+  section_completeness_pct: number;
+  impact_strength_pct: number;
+  ats_readability_pct: number;
+  word_count: number;
+  quantified_bullets_count: number;
+  section_diagnostics: ResumeSectionDiagnostic[];
+  missing_skill_plan: MissingSkillRecommendation[];
+  bullet_upgrades: BulletUpgradeSuggestion[];
+  professional_summary_draft: string;
+}
+
+export interface ResumeAnalysisItem {
   id: string;
   file_name: string;
   target_career_id: string | null;
@@ -33,6 +79,7 @@ interface ResumeAnalysisItem {
   pdf_retained: boolean;
   retention_notice: string;
   autofill_preview?: ResumeAutofillData | null;
+  pro_report?: ResumeProReport | null;
   methodology_note: string;
   created_at: string;
 }
@@ -48,6 +95,8 @@ export function ResumePage() {
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [autofillOpen, setAutofillOpen] = React.useState(false);
   const [autofillBanner, setAutofillBanner] = React.useState<string | null>(null);
+  const [activeTab, setActiveTab] = React.useState("analyze");
+  const [selectedMissingToIntegrate, setSelectedMissingToIntegrate] = React.useState<string[]>([]);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -97,6 +146,20 @@ export function ResumePage() {
   const analyses = analysesQuery.data?.data ?? [];
   const displayed = analyses.find((a) => a.id === activeId) ?? analyses[0] ?? null;
 
+  React.useEffect(() => {
+    if (displayed?.missing_keywords) {
+      setSelectedMissingToIntegrate(displayed.missing_keywords.slice(0, 4));
+    } else {
+      setSelectedMissingToIntegrate([]);
+    }
+  }, [displayed?.id, displayed?.missing_keywords]);
+
+  const toggleIntegrateSkill = (skill: string) => {
+    setSelectedMissingToIntegrate((prev) =>
+      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill]
+    );
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setClientError(null);
     const file = e.target.files?.[0] ?? null;
@@ -119,17 +182,52 @@ export function ResumePage() {
   };
 
   return (
-    <AppShell title="Resume Analyser" mode="student">
-      <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
-        <div>
-          <p className="font-semibold">Ephemeral PDF Processing by Default</p>
-          <p className="text-xs text-emerald-900/90 dark:text-emerald-200/85">
-            Resumes are validated (`%PDF-` signature, max 5 MB), extracted in memory via PyMuPDF +
-            spaCy, and immediately discarded unless you explicitly opt into private storage.
-          </p>
-        </div>
+    <AppShell title="Resume Analyser & Creator" mode="student">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          items={[
+            { id: "analyze", label: "Resume Analyzer & Audit" },
+            { id: "creator", label: "AI Resume Creator & Tailor" },
+          ]}
+        />
+        {displayed ? (
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() => setActiveTab(activeTab === "analyze" ? "creator" : "analyze")}
+          >
+            <Wand2 className="h-4 w-4" aria-hidden="true" />
+            {activeTab === "analyze"
+              ? "Open Resume Creator with Audit"
+              : "Back to Analyzer"}
+          </Button>
+        ) : null}
       </div>
+
+      {activeTab === "creator" ? (
+        <ResumeBuilderStudio
+          analysis={displayed}
+          careers={careers}
+          defaultCareerSlug={careerSlug}
+          initialSelectedSkills={selectedMissingToIntegrate}
+          onSyncedToProfile={(msg) => setAutofillBanner(msg)}
+        />
+      ) : (
+        <>
+          <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Ephemeral PDF Processing &amp; Resume Gatekeeper</p>
+              <p className="text-xs text-emerald-900/90 dark:text-emerald-200/85">
+                Files are validated (`%PDF-` / `.docx`, max 5 MB), checked to reject question papers
+                or non-resumes, extracted in memory via PyMuPDF + spaCy, and immediately discarded
+                unless you explicitly opt into private storage.
+              </p>
+            </div>
+          </div>
 
       <Card>
         <CardHeader>
@@ -195,12 +293,15 @@ export function ResumePage() {
             {clientError || analyzeMutation.isError ? (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
               >
-                {clientError ||
-                  (analyzeMutation.error instanceof ApiError
-                    ? analyzeMutation.error.message
-                    : "Resume analysis failed.")}
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-300" />
+                <span>
+                  {clientError ||
+                    (analyzeMutation.error instanceof ApiError
+                      ? analyzeMutation.error.message
+                      : "Resume analysis failed.")}
+                </span>
               </div>
             ) : null}
 
@@ -320,11 +421,104 @@ export function ResumePage() {
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {displayed.methodology_note}
                   </p>
-                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                  <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     {displayed.retention_notice}
                   </p>
                 </div>
+
+                {displayed.pro_report ? (
+                  <div className="space-y-4 rounded-2xl border border-border/80 bg-muted/25 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Professional Resume Audit
+                        </p>
+                        <h4 className="font-display text-base font-bold text-foreground">
+                          {displayed.pro_report.document_verdict}
+                        </h4>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="purple">
+                          Overall {displayed.pro_report.overall_score}/100
+                        </Badge>
+                        <Badge variant="outline">
+                          {displayed.pro_report.word_count} words ·{" "}
+                          {displayed.pro_report.quantified_bullets_count} metric(s)
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <Progress
+                        value={displayed.pro_report.role_skill_match_pct}
+                        label="Role Skill Match"
+                      />
+                      <Progress
+                        value={displayed.pro_report.section_completeness_pct}
+                        label="Section Completeness"
+                      />
+                      <Progress
+                        value={displayed.pro_report.impact_strength_pct}
+                        label="Impact & Metrics"
+                      />
+                      <Progress
+                        value={displayed.pro_report.ats_readability_pct}
+                        label="ATS Readability"
+                      />
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {displayed.pro_report.section_diagnostics.map((sec) => (
+                        <div
+                          key={sec.section}
+                          className="rounded-xl border border-border/70 bg-card/70 p-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-semibold text-foreground">{sec.section}</span>
+                            <Badge
+                              variant={
+                                sec.status === "strong"
+                                  ? "success"
+                                  : sec.status === "needs_work"
+                                    ? "warning"
+                                    : "danger"
+                              }
+                            >
+                              {sec.status === "needs_work" ? "Improve" : sec.status}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 text-muted-foreground">{sec.summary}</p>
+                          <p className="mt-1 text-[11px] font-medium text-foreground/85">
+                            {sec.recommendation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {displayed.pro_report.bullet_upgrades.length > 0 ? (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Before → After Impact Bullet Rewrites
+                        </p>
+                        {displayed.pro_report.bullet_upgrades.map((up, idx) => (
+                          <div
+                            key={idx}
+                            className="space-y-1.5 rounded-xl border border-border/70 bg-card/75 p-3 text-xs"
+                          >
+                            <p className="text-muted-foreground line-through">
+                              Before: {up.original}
+                            </p>
+                            <p className="font-medium text-emerald-700 dark:text-emerald-300">
+                              After: {up.improved}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">{up.reason}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
@@ -352,17 +546,42 @@ export function ResumePage() {
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
                       {displayed.missing_keywords.length > 0 ? (
-                        displayed.missing_keywords.map((sk) => (
-                          <Badge key={sk} variant="warning">
-                            {sk}
-                          </Badge>
-                        ))
+                        displayed.missing_keywords.map((sk) => {
+                          const picked = selectedMissingToIntegrate.includes(sk);
+                          return (
+                            <button
+                              key={sk}
+                              type="button"
+                              onClick={() => toggleIntegrateSkill(sk)}
+                              title="Click to toggle integration in Resume Creator"
+                              className="focus:outline-none"
+                            >
+                              <Badge variant={picked ? "purple" : "warning"}>
+                                {picked ? `✓ ${sk}` : `+ ${sk}`}
+                              </Badge>
+                            </button>
+                          );
+                        })
                       ) : (
                         <span className="text-xs text-muted-foreground">
                           No missing career skills identified.
                         </span>
                       )}
                     </div>
+                    {displayed.missing_keywords.length > 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="accent"
+                        onClick={() => setActiveTab("creator")}
+                        className="mt-1"
+                      >
+                        <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Integrate {selectedMissingToIntegrate.length} Selected Skill(s) in Resume
+                        Creator
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
 
@@ -420,6 +639,8 @@ export function ResumePage() {
           );
         }}
       />
+        </>
+      )}
     </AppShell>
   );
 }

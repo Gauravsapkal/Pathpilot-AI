@@ -437,3 +437,86 @@ def test_gemini_ai_status_autofill_json_and_model_fallback(
     assert [s.name for s in enhanced.skills] == ["Python", "FastAPI", "Docker"]
     assert enhanced.experience[0].organization == "CloudLabs"
     get_settings.cache_clear()
+
+
+def test_rejects_question_paper_and_builds_pro_resume_with_tailor(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    ensure_default_careers(db_session)
+    headers_a = _verified_student(client, "pro_resume_a@example.edu")
+    headers_b = _verified_student(client, "pro_resume_b@example.edu")
+
+    # 1. Question paper PDF must be rejected cleanly (422)
+    question_paper_pdf = _make_sample_pdf(
+        [
+            "SAVITRIBAI PHULE UNIVERSITY EXAMINATION 2026",
+            "Course Code: CS401   Max Marks: 70   Time Allowed: 3 Hours",
+            "Instructions to the candidates: Attempt any five questions.",
+            "Q1. Explain deadlock prevention vs avoidance? [14 Marks]",
+            "Q2. Compare TCP and UDP congestion control? [14 Marks]",
+            "Q3. Define ACID properties in database systems? [14 Marks]",
+        ]
+    )
+    qp_res = client.post(
+        "/api/v1/resumes/analyze",
+        headers=headers_a,
+        data={"target_career_id": "backend-developer", "retain_pdf": "false"},
+        files={"file": ("cs401_question_paper.pdf", question_paper_pdf, "application/pdf")},
+    )
+    assert qp_res.status_code == 422
+    assert "question paper" in qp_res.json()["error"]["message"].lower()
+
+    # 2. Valid resume PDF produces full pro_report & allows tailoring missing skills
+    resume_pdf = _make_sample_pdf(
+        [
+            "Rohan Kulkarni | rohan@example.edu | Pune, India",
+            "EDUCATION",
+            "B.Tech Computer Engineering, PICT Pune, 2026 - CGPA 8.9",
+            "SKILLS",
+            "Python, SQL, Git, Linux",
+            "PROJECTS",
+            "Campus Library API: Built REST backend reducing search latency by 40%",
+        ]
+    )
+    ok_res = client.post(
+        "/api/v1/resumes/analyze",
+        headers=headers_a,
+        data={"target_career_id": "data-analyst", "retain_pdf": "false"},
+        files={"file": ("rohan_resume.pdf", resume_pdf, "application/pdf")},
+    )
+    assert ok_res.status_code == 201
+    analysis = ok_res.json()["data"]
+    assert analysis["pro_report"] is not None
+    report = analysis["pro_report"]
+    assert 5 <= report["overall_score"] <= 100
+    assert len(report["section_diagnostics"]) == 6
+    assert len(report["missing_skill_plan"]) >= 1
+    assert report["quantified_bullets_count"] >= 1
+
+    # 3. Cross-user tailoring from another user's analysis_id -> 403
+    forbidden_tailor = client.post(
+        "/api/v1/resumes/tailor",
+        headers=headers_b,
+        json={"analysis_id": analysis["id"], "skills_to_integrate": ["Statistics"]},
+    )
+    assert forbidden_tailor.status_code == 403
+
+    # 4. Owner tailors resume integrating selected missing skills
+    selected_gaps = analysis["missing_keywords"][:2]
+    tailor_res = client.post(
+        "/api/v1/resumes/tailor",
+        headers=headers_a,
+        json={
+            "analysis_id": analysis["id"],
+            "target_career_id": "data-analyst",
+            "skills_to_integrate": selected_gaps,
+            "tone": "ats_technical",
+        },
+    )
+    assert tailor_res.status_code == 200
+    tailored = tailor_res.json()["data"]
+    assert tailored["target_role_title"] == "Data Analyst"
+    assert tailored["integrated_skills"] == selected_gaps
+    assert len(tailored["skill_categories"]) >= 1
+    assert len(tailored["upgraded_projects"]) >= 1

@@ -107,6 +107,9 @@ class ResumeAnalysis(Base):
     autofill_data: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant, nullable=False, default=dict
     )
+    pro_report: Mapped[dict[str, Any]] = mapped_column(
+        JSONVariant, nullable=False, default=dict
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
