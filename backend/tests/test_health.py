@@ -56,6 +56,19 @@ def test_cors_allows_configured_origin_and_rejects_unlisted(client: TestClient) 
     assert allowed.status_code == 200
     assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
 
+    vercel_preview = client.options(
+        "/api/v1/auth/verify-email",
+        headers={
+            "Origin": "https://frontend-apve3896m-dyp10.vercel.app",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert vercel_preview.status_code == 200
+    assert (
+        vercel_preview.headers.get("access-control-allow-origin")
+        == "https://frontend-apve3896m-dyp10.vercel.app"
+    )
+
     blocked = client.options(
         "/api/v1/health",
         headers={

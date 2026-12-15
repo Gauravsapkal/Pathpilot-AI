@@ -46,6 +46,11 @@ class RegisterRequest(BaseModel):
 class VerifyEmailRequest(BaseModel):
     token: str = Field(min_length=16, max_length=256)
 
+    @field_validator("token", mode="before")
+    @classmethod
+    def strip_verify_token(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
 
 class EmailOnlyRequest(BaseModel):
     email: EmailStr
@@ -59,6 +64,11 @@ class LoginRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=16, max_length=256)
     new_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("token", mode="before")
+    @classmethod
+    def strip_reset_token(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("new_password")
     @classmethod

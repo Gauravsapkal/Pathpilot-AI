@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -34,6 +35,7 @@ class Settings(BaseSettings):
 
     frontend_base_url: str = "http://localhost:5173"
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed_origin_regex: str = r"^https://[a-zA-Z0-9-]+\.vercel\.app$"
 
     database_url: str = Field(
         default="postgresql+psycopg://pathpilot:pathpilot@localhost:5432/pathpilot"
@@ -51,6 +53,7 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     brevo_api_key: str = ""
     email_from: str = "noreply@pathpilot.local"
+    resend_from: str = ""
 
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
@@ -94,6 +97,14 @@ class Settings(BaseSettings):
         """Parse comma-separated CORS origins while rejecting wildcard with credentials."""
         origins = [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
         return [origin for origin in origins if origin != "*"]
+
+    def is_origin_allowed(self, origin: str) -> bool:
+        """Return True if origin matches explicit ALLOWED_ORIGINS or ALLOWED_ORIGIN_REGEX."""
+        if origin in self.allowed_origins_list:
+            return True
+        if self.allowed_origin_regex:
+            return bool(re.fullmatch(self.allowed_origin_regex, origin))
+        return False
 
     def validate_production_safety(self) -> None:
         """Fail fast when production mode starts with weak or placeholder secrets."""

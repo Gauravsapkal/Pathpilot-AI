@@ -1,8 +1,9 @@
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -24,6 +25,8 @@ from app.models.profile import StudentProfile
 from app.schemas.auth import RegisterRequest, UserPublic
 from app.services.email_service import send_transactional_email
 from app.services.profile_service import calculate_completion_pct
+
+logger = logging.getLogger("pathpilot.auth")
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -117,7 +120,7 @@ def register_student(db: Session, payload: RegisterRequest) -> User:
 
 def verify_email_token(db: Session, raw_token: str) -> User:
     """Confirm email verification token and mark user verified."""
-    token_hash = hash_token(raw_token)
+    token_hash = hash_token(raw_token.strip())
     record = db.scalar(
         select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
     )
@@ -149,8 +152,21 @@ def verify_email_token(db: Session, raw_token: str) -> User:
 def resend_verification_email(db: Session, email: str) -> None:
     """Re-issue an email verification token without revealing account existence."""
     normalized_email = email.strip().lower()
-    user = db.scalar(select(User).where(User.email == normalized_email))
+    user = db.scalar(select(User).where(func.lower(User.email) == normalized_email))
     if user is None or not user.is_active or user.is_verified:
+        logger.info(
+            "Skipped verification resend",
+            extra={
+                "extra_data": {
+                    "email": normalized_email,
+                    "reason": (
+                        "not_found"
+                        if user is None
+                        else ("inactive" if not user.is_active else "already_verified")
+                    ),
+                }
+            },
+        )
         return
 
     raw_token = _create_verification_token(db, user)
@@ -275,8 +291,17 @@ def request_password_reset(db: Session, email: str) -> None:
     """Create password reset token if account exists; never leak existence."""
     settings = get_settings()
     normalized_email = email.strip().lower()
-    user = db.scalar(select(User).where(User.email == normalized_email))
+    user = db.scalar(select(User).where(func.lower(User.email) == normalized_email))
     if user is None or not user.is_active:
+        logger.info(
+            "Skipped password reset dispatch",
+            extra={
+                "extra_data": {
+                    "email": normalized_email,
+                    "reason": "not_found" if user is None else "inactive",
+                }
+            },
+        )
         return
 
     raw_token = generate_opaque_token()
@@ -299,7 +324,7 @@ def request_password_reset(db: Session, email: str) -> None:
 
 def reset_password(db: Session, raw_token: str, new_password: str) -> None:
     """Validate password reset token, update Argon2id hash, and revoke active sessions."""
-    token_hash = hash_token(raw_token)
+    token_hash = hash_token(raw_token.strip())
     record = db.scalar(
         select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
     )

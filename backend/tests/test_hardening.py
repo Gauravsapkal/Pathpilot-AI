@@ -146,3 +146,52 @@ def test_brevo_email_transport_dispatches_via_https(monkeypatch: pytest.MonkeyPa
     assert captured["url"] == "https://api.brevo.com/v3/smtp/email"
     sent_json = captured["kwargs"]["json"]  # type: ignore[index]
     assert sent_json["to"] == [{"email": "otherstudent@example.edu"}]
+    assert "htmlContent" in sent_json
+
+
+def test_brevo_falls_back_to_resend_when_brevo_returns_401(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services import email_service
+
+    calls: list[str] = []
+
+    class _Resp:
+        def __init__(self, status_code: int, text: str = "") -> None:
+            self.status_code = status_code
+            self.text = text
+
+    def _fake_post(url: str, **kwargs: object) -> _Resp:
+        calls.append(url)
+        if "brevo.com" in url:
+            return _Resp(401, '{"message":"unrecognised IP"}')
+        if "resend.com" in url:
+            sender = kwargs["json"]["from"]  # type: ignore[index]
+            if sender.endswith("@gmail.com"):
+                return _Resp(403, "gmail.com domain is not verified")
+            return _Resp(200, '{"id":"ok"}')
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(
+        email_service,
+        "get_settings",
+        lambda: Settings(
+            email_transport="brevo",
+            brevo_api_key="xkeysib-test",
+            resend_api_key="re_test",
+            email_from="owner@gmail.com",
+        ),
+    )
+    monkeypatch.setattr(email_service.httpx, "post", _fake_post)
+
+    dispatched = email_service.send_transactional_email(
+        "student@example.edu",
+        "Reset password",
+        "Use the link",
+        "https://pathpilotai-v1.vercel.app/reset-password?token=abc",
+    )
+    assert dispatched is True
+    assert calls == [
+        "https://api.brevo.com/v3/smtp/email",
+        "https://api.resend.com/emails",
+    ]

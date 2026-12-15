@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound } from "lucide-react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,10 +27,12 @@ export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const [doneMessage, setDoneMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [showPassword, setShowPassword] = React.useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<ResetFormValues>({
     resolver: zodResolver(resetSchema),
@@ -39,6 +41,13 @@ export function ResetPasswordPage() {
       newPassword: "",
     },
   });
+
+  React.useEffect(() => {
+    const queryToken = searchParams.get("token");
+    if (queryToken) {
+      setValue("token", queryToken);
+    }
+  }, [searchParams, setValue]);
 
   const onSubmit = async (values: ResetFormValues) => {
     setErrorMessage(null);
@@ -111,12 +120,23 @@ export function ResetPasswordPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="rp-pass">New password</Label>
-                <Input
-                  id="rp-pass"
-                  type="password"
-                  hasError={Boolean(errors.newPassword)}
-                  {...register("newPassword")}
-                />
+                <div className="relative">
+                  <Input
+                    id="rp-pass"
+                    type={showPassword ? "text" : "password"}
+                    className="pr-10"
+                    hasError={Boolean(errors.newPassword)}
+                    {...register("newPassword")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {errors.newPassword ? (
                   <p className="text-xs text-red-600">{errors.newPassword.message}</p>
                 ) : null}
@@ -125,6 +145,13 @@ export function ResetPasswordPage() {
               <Button type="submit" variant="accent" className="w-full" disabled={isSubmitting}>
                 {isSubmitting ? "Updating..." : "Update Password"}
               </Button>
+
+              <p className="text-center text-xs text-muted-foreground">
+                Remembered your password?{" "}
+                <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                  Back to Sign In
+                </Link>
+              </p>
             </form>
           </CardContent>
         </Card>

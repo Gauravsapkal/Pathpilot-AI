@@ -20,12 +20,15 @@ export function VerifyEmailPage() {
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isResending, setIsResending] = React.useState(false);
+  const autoSubmittedTokenRef = React.useRef<string | null>(null);
 
   const { refreshUser } = useAuth();
 
   const submitVerify = React.useCallback(
     async (rawToken: string) => {
-      if (!rawToken.trim()) return;
+      const cleanedToken = rawToken.trim();
+      if (!cleanedToken) return;
       setErrorMessage(null);
       setStatusMessage(null);
       setIsSubmitting(true);
@@ -33,7 +36,7 @@ export function VerifyEmailPage() {
         await apiRequest("/auth/verify-email", {
           method: "POST",
           skipAuthRefresh: true,
-          body: JSON.stringify({ token: rawToken.trim() }),
+          body: JSON.stringify({ token: cleanedToken }),
         });
         await refreshUser();
         setStatusMessage("Email verified successfully! You can now sign in and access your workspace.");
@@ -47,24 +50,36 @@ export function VerifyEmailPage() {
   );
 
   React.useEffect(() => {
-    if (initialToken) {
+    if (initialToken && autoSubmittedTokenRef.current !== initialToken.trim()) {
+      autoSubmittedTokenRef.current = initialToken.trim();
+      setToken(initialToken);
       void submitVerify(initialToken);
     }
   }, [initialToken, submitVerify]);
 
+  React.useEffect(() => {
+    if (initialEmail) {
+      setEmail(initialEmail);
+    }
+  }, [initialEmail]);
+
   const handleResend = async () => {
-    if (!email.trim()) return;
+    const cleanedEmail = email.trim();
+    if (!cleanedEmail) return;
     setErrorMessage(null);
     setStatusMessage(null);
+    setIsResending(true);
     try {
       const res = await apiRequest<{ message: string }>("/auth/resend-verification", {
         method: "POST",
         skipAuthRefresh: true,
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: cleanedEmail }),
       });
       setStatusMessage(res.data.message);
     } catch (err) {
       setErrorMessage(err instanceof ApiError ? err.message : "Could not resend verification.");
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -147,8 +162,13 @@ export function VerifyEmailPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="student@college.edu"
                 />
-                <Button type="button" variant="outline" onClick={() => void handleResend()}>
-                  Resend
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isResending || !email.trim()}
+                  onClick={() => void handleResend()}
+                >
+                  {isResending ? "Sending..." : "Resend"}
                 </Button>
               </div>
             </div>

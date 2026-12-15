@@ -121,7 +121,7 @@ def verify_cookie_origin(request: Request) -> None:
     if not origin:
         return
     settings = get_settings()
-    if origin not in settings.allowed_origins_list:
+    if not settings.is_origin_allowed(origin):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Origin not permitted for cookie session operation",

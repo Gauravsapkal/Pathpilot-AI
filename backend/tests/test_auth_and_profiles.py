@@ -137,7 +137,7 @@ def test_password_reset_workflow_revokes_existing_sessions(client: TestClient) -
 
     reset_res = client.post(
         "/api/v1/auth/reset-password",
-        json={"token": reset_token, "new_password": "NewPassword9"},
+        json={"token": f"  {reset_token}\n", "new_password": "NewPassword9"},
     )
     assert reset_res.status_code == 200
 

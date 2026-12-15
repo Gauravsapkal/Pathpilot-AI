@@ -28,6 +28,7 @@ export function LoginPage() {
   const [resetModalOpen, setResetModalOpen] = React.useState(false);
   const [resetEmail, setResetEmail] = React.useState("");
   const [resetMessage, setResetMessage] = React.useState<string | null>(null);
+  const [resetError, setResetError] = React.useState<string | null>(null);
   const [resetSubmitting, setResetSubmitting] = React.useState(false);
 
   const { login } = useAuth();
@@ -38,6 +39,7 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -69,17 +71,22 @@ export function LoginPage() {
   };
 
   const handleForgotPassword = async () => {
-    if (!resetEmail.trim()) return;
+    const trimmed = resetEmail.trim();
+    if (!trimmed) {
+      setResetError("Please enter your registered email address.");
+      return;
+    }
+    setResetError(null);
     setResetSubmitting(true);
     try {
       const res = await apiRequest<{ message: string }>("/auth/forgot-password", {
         method: "POST",
         skipAuthRefresh: true,
-        body: JSON.stringify({ email: resetEmail.trim() }),
+        body: JSON.stringify({ email: trimmed }),
       });
       setResetMessage(res.data.message);
     } catch (err) {
-      setResetMessage(err instanceof ApiError ? err.message : "Could not submit reset request.");
+      setResetError(err instanceof ApiError ? err.message : "Could not submit reset request.");
     } finally {
       setResetSubmitting(false);
     }
@@ -142,6 +149,11 @@ export function LoginPage() {
                     type="button"
                     onClick={() => {
                       setResetMessage(null);
+                      setResetError(null);
+                      const typedEmail = getValues("email")?.trim();
+                      if (typedEmail && !resetEmail.trim()) {
+                        setResetEmail(typedEmail);
+                      }
                       setResetModalOpen(true);
                     }}
                     className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
@@ -240,6 +252,15 @@ export function LoginPage() {
           </div>
         ) : (
           <div className="space-y-3">
+            {resetError ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <span>{resetError}</span>
+              </div>
+            ) : null}
             <Label htmlFor="reset-email">Account email</Label>
             <Input
               id="reset-email"
@@ -252,11 +273,20 @@ export function LoginPage() {
               type="button"
               variant="default"
               className="w-full"
-              disabled={resetSubmitting}
+              disabled={resetSubmitting || !resetEmail.trim()}
               onClick={() => void handleForgotPassword()}
             >
               {resetSubmitting ? "Sending..." : "Send Password Reset Link"}
             </Button>
+            <div className="text-center">
+              <Link
+                to="/reset-password"
+                onClick={() => setResetModalOpen(false)}
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              >
+                Already have a reset token? Enter it here
+              </Link>
+            </div>
           </div>
         )}
       </Modal>
