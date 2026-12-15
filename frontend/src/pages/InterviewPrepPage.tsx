@@ -168,19 +168,24 @@ export function InterviewPrepPage() {
           </Card>
 
           {latestSession ? (
-            <Card className="border-emerald-200 bg-emerald-50/40">
+            <Card className="border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/10">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base text-emerald-950">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                <CardTitle className="flex items-center gap-2 text-base text-emerald-950 dark:text-emerald-100">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
                   Practice Session Saved ({latestSession.total_questions} answered · Avg Self-Rating{" "}
                   {latestSession.average_self_rating}/5)
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5 text-sm">
                 {latestSession.answers.map((ans) => (
-                  <div key={ans.id} className="rounded-xl border border-emerald-200 bg-card p-3">
+                  <div
+                    key={ans.id}
+                    className="rounded-xl border border-emerald-200/80 bg-card/85 p-3.5 dark:border-emerald-500/25"
+                  >
                     <p className="font-medium text-foreground">{ans.question_text}</p>
-                    <p className="mt-1 text-xs text-emerald-800">{ans.feedback}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-emerald-800 dark:text-emerald-200">
+                      {ans.feedback}
+                    </p>
                   </div>
                 ))}
               </CardContent>

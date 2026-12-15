@@ -1,13 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Lock, MessageSquarePlus, Send, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  Lock,
+  MessageSquarePlus,
+  PanelLeft,
+  Send,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
 import * as React from "react";
 import { Link } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
-import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
+import { MarkdownMessage } from "@/components/shared/MarkdownMessage";
+import { ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -54,19 +64,25 @@ interface AIRuntimeStatus {
 const QUICK_PROMPTS = [
   "How should I close my missing skills over the next 4 weeks?",
   "Give me 3 strong resume bullet tips for student projects.",
-  "How do I prepare for technical and HR interviews?",
+  "What skills & projects increase fresher salary for AI/ML roles?",
+  "Help me prepare a 60-second self-introduction and STAR interview story.",
 ];
 
 export function AssistantPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const [newTitle, setNewTitle] = React.useState("Career Planning Chat");
+  const [newTitle, setNewTitle] = React.useState("");
   const [careerSlug, setCareerSlug] = React.useState("data-analyst");
   const [selectedConvId, setSelectedConvId] = React.useState<string | null>(null);
   const [prompt, setPrompt] = React.useState("");
   const [streamingContent, setStreamingContent] = React.useState("");
   const [streamingPendingUser, setStreamingPendingUser] = React.useState<string | null>(null);
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [showMobileThreads, setShowMobileThreads] = React.useState(false);
+
+  const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
+  const composerRef = React.useRef<HTMLTextAreaElement | null>(null);
 
   const careersQuery = useQuery({
     queryKey: ["careers-catalog"],
@@ -94,17 +110,39 @@ export function AssistantPage() {
     enabled: Boolean(activeId),
   });
 
+  const careers = React.useMemo(() => careersQuery.data?.data ?? [], [careersQuery.data?.data]);
+  const activeDetail = detailQuery.data?.data;
+
+  React.useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeDetail?.messages.length, streamingContent, streamingPendingUser]);
+
+  const buildThreadTitle = React.useCallback(
+    (fallbackPrompt?: string) => {
+      if (newTitle.trim()) return newTitle.trim();
+      if (fallbackPrompt) {
+        const cleaned = fallbackPrompt.trim().replace(/\s+/g, " ");
+        return cleaned.length > 48 ? `${cleaned.slice(0, 45)}...` : cleaned;
+      }
+      const matched = careers.find((c) => c.slug === careerSlug);
+      return matched ? `${matched.title} Guidance` : "Career Guidance Chat";
+    },
+    [careers, careerSlug, newTitle]
+  );
+
   const createConvMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (customTitle?: string) =>
       apiRequest<AIConversationSummary>("/ai/conversations", {
         method: "POST",
         body: JSON.stringify({
-          title: newTitle.trim() || "Career Guidance Chat",
+          title: customTitle || buildThreadTitle(),
           career_id: careerSlug || null,
         }),
       }),
     onSuccess: (res) => {
       setSelectedConvId(res.data.id);
+      setNewTitle("");
+      setShowMobileThreads(false);
       void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
     },
   });
@@ -161,6 +199,9 @@ export function AssistantPage() {
       setPrompt("");
       setStreamingContent("");
       setStreamingPendingUser(null);
+      if (composerRef.current) {
+        composerRef.current.style.height = "auto";
+      }
       void queryClient.invalidateQueries({ queryKey: ["ai-conversation", vars.convId] });
       void queryClient.invalidateQueries({ queryKey: ["ai-conversations"] });
     },
@@ -170,256 +211,363 @@ export function AssistantPage() {
     },
   });
 
-  const careers = careersQuery.data?.data ?? [];
-  const activeDetail = detailQuery.data?.data;
+  const handleSendText = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed || sendMessageMutation.isPending || createConvMutation.isPending) return;
+    if (activeId) {
+      sendMessageMutation.mutate({ convId: activeId, content: trimmed });
+      return;
+    }
+    const created = await createConvMutation.mutateAsync(buildThreadTitle(trimmed));
+    sendMessageMutation.mutate({ convId: created.data.id, content: trimmed });
+  };
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
+
+  const isGeminiLive = Boolean(user?.ai_data_consent && aiStatus?.active_provider_mode === "gemini");
 
   return (
     <AppShell title="AI Career Assistant" mode="student">
-      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5 text-sm">
-          {user?.ai_data_consent ? (
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
-          ) : (
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-          )}
-          <div>
-            <p className="font-semibold text-foreground">
-              {user?.ai_data_consent
-                ? aiStatus?.active_provider_mode === "gemini"
-                  ? `Google Gemini Live (${aiStatus.model})`
-                  : aiStatus && !aiStatus.gemini_configured
-                    ? "AI Data Consent Enabled · Server Running in Rules Demo Mode"
-                    : "AI Data Consent Enabled (PII-Minimized Career Context Active)"
-                : "Privacy Mode Active — Rules-Based Local Guidance"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {user?.ai_data_consent
-                ? aiStatus && !aiStatus.gemini_configured
-                  ? "Add GEMINI_API_KEY in backend environment variables to activate live Gemini responses across chat, resume autofill, and interview coaching."
-                  : "Only skills, education tier, and target career metadata are shared; personal identity (name, email, institution) is stripped."
-                : "Personal profile context is never sent to external LLMs while consent is off. Responses run cleanly in local rules-based demo mode."}
-            </p>
+      <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.25rem)] lg:min-h-[560px]">
+        {/* Compact Status & Privacy Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/75 px-4 py-2.5 text-sm backdrop-blur-md">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={cn(
+                "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                isGeminiLive
+                  ? "bg-indigo-500/15 text-indigo-600 dark:text-cyan-300"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              )}
+            >
+              {user?.ai_data_consent ? (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Lock className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
+                {user?.ai_data_consent
+                  ? isGeminiLive
+                    ? `AI Data Consent Enabled · Google Gemini Live (${aiStatus?.model})`
+                    : aiStatus && !aiStatus.gemini_configured
+                      ? "AI Data Consent Enabled · Server Running in Rules Demo Mode"
+                      : "AI Data Consent Enabled · PII-Minimized Context"
+                  : "Privacy Mode Active — Rules-Based Local Guidance"}
+              </p>
+              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
+                {user?.ai_data_consent
+                  ? "Only skills, education tier, and target career metadata are shared; personal identity is stripped."
+                  : "Enable AI & Data Consent in Settings to unlock personalized Google Gemini responses."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="lg:hidden"
+              onClick={() => setShowMobileThreads((prev) => !prev)}
+            >
+              <PanelLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Threads ({conversations.length})
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/settings">Manage Consent</Link>
+            </Button>
           </div>
         </div>
-        <Link to="/settings">
-          <Button size="sm" variant="outline">
-            Manage Consent in Settings
-          </Button>
-        </Link>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Start New Thread</CardTitle>
-              <CardDescription>Optionally scope advice to a target career track</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  createConvMutation.mutate();
-                }}
-                className="space-y-3"
-              >
-                <div className="space-y-1">
-                  <Label htmlFor="ai-thread-title">Thread title</Label>
-                  <Input
-                    id="ai-thread-title"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="e.g., Data Analyst Roadmap Q&A"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="ai-thread-career">Target career</Label>
-                  <Select
-                    id="ai-thread-career"
-                    value={careerSlug}
-                    onChange={(e) => setCareerSlug(e.target.value)}
-                  >
-                    <option value="">General Career Guidance</option>
-                    {careers.map((c) => (
-                      <option key={c.slug} value={c.slug}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+        {/* Main ChatGPT / Gemini Split Workspace */}
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-12">
+          {/* Left Thread History Rail */}
+          <aside
+            className={cn(
+              "glass-surface flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 lg:col-span-4 xl:col-span-3",
+              showMobileThreads ? "flex max-h-96 lg:max-h-none" : "hidden lg:flex"
+            )}
+          >
+            <div className="space-y-2.5 border-b border-border/70 p-3.5">
+              <div className="space-y-1.5">
+                <Label htmlFor="ai-thread-career" className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                  Target career context
+                </Label>
+                <Select
+                  id="ai-thread-career"
+                  value={careerSlug}
+                  onChange={(e) => setCareerSlug(e.target.value)}
+                  className="h-9 text-xs"
+                >
+                  <option value="">General Career Guidance</option>
+                  {careers.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.title}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="flex gap-2">
+                <Label htmlFor="ai-thread-title" className="sr-only">
+                  Thread title
+                </Label>
+                <Input
+                  id="ai-thread-title"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Optional topic title..."
+                  className="h-9 text-xs"
+                />
                 <Button
-                  type="submit"
+                  type="button"
                   variant="accent"
-                  className="w-full"
+                  size="sm"
+                  aria-label="New Chat Thread"
+                  className="shrink-0"
                   disabled={createConvMutation.isPending}
+                  onClick={() => createConvMutation.mutate(undefined)}
                 >
                   <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
-                  {createConvMutation.isPending ? "Creating..." : "New Chat Thread"}
+                  <span className="sr-only sm:not-sr-only">
+                    {createConvMutation.isPending ? "..." : "New"}
+                  </span>
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
+              </div>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Your Threads</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+            <div className="sidebar-scroll flex-1 space-y-1.5 overflow-y-auto p-2.5">
+              <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Your Threads ({conversations.length})
+              </p>
               {conversationsQuery.isPending ? (
-                <LoadingState rows={2} />
+                <div className="p-2">
+                  <LoadingState rows={3} />
+                </div>
               ) : conversations.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No conversations yet. Start a new thread above.
+                <p className="rounded-xl border border-dashed border-border/70 p-3 text-xs text-muted-foreground">
+                  No chats yet. Ask a question on the right or click New above to begin.
                 </p>
               ) : (
-                conversations.map((conv) => (
-                  <button
-                    key={conv.id}
-                    type="button"
-                    onClick={() => setSelectedConvId(conv.id)}
-                    className={cn(
-                      "w-full rounded-xl border p-3 text-left transition",
-                      activeId === conv.id
-                        ? "border-indigo-600 bg-indigo-50/70"
-                        : "border-border hover:bg-muted/40"
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-semibold text-foreground">
-                        {conv.title}
-                      </span>
-                      <Badge variant={conv.used_profile_context ? "success" : "demo"}>
-                        {conv.active_provider_mode === "rules_demo"
-                          ? "Rules Demo"
-                          : conv.active_provider_mode}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {conv.career_title ?? "General guidance"}
-                    </p>
-                  </button>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="flex min-h-[540px] flex-col lg:col-span-8">
-          <CardHeader className="border-b border-border">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Bot className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-                  {activeDetail ? activeDetail.title : "AI Career Assistant Workspace"}
-                </CardTitle>
-                <CardDescription>
-                  {activeDetail?.career_title
-                    ? `Focused on ${activeDetail.career_title}`
-                    : "Select or start a thread to ask career, skill-gap, or resume questions"}
-                </CardDescription>
-              </div>
-              {activeDetail ? (
-                <Badge variant={activeDetail.used_profile_context ? "success" : "demo"}>
-                  {activeDetail.used_profile_context ? "Context Enabled" : "No PII Shared"}
-                </Badge>
-              ) : null}
-            </div>
-          </CardHeader>
-
-          <CardContent className="flex flex-1 flex-col justify-between gap-4 pt-4">
-            {!activeId ? (
-              <EmptyState
-                icon={<Bot className="h-6 w-6" aria-hidden="true" />}
-                title="Start your first career conversation"
-                description="Create a thread on the left to ask about learning priorities, projects, resumes, or interview prep."
-              />
-            ) : detailQuery.isPending ? (
-              <LoadingState rows={4} />
-            ) : detailQuery.isError ? (
-              <ErrorState
-                description={
-                  detailQuery.error instanceof ApiError
-                    ? detailQuery.error.message
-                    : "Could not load conversation messages."
-                }
-                onRetry={() => void detailQuery.refetch()}
-              />
-            ) : (
-              <>
-                <div className="max-h-[380px] flex-1 space-y-3 overflow-y-auto pr-1">
-                  {activeDetail?.messages.length === 0 ? (
-                    <div className="space-y-3 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                      <p>Ask a question below or pick a starter prompt:</p>
-                      <div className="flex flex-wrap gap-2">
-                        {QUICK_PROMPTS.map((q) => (
-                          <Button
-                            key={q}
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setPrompt(q)}
-                          >
-                            {q}
-                          </Button>
-                        ))}
+                conversations.map((conv) => {
+                  const isActive = activeId === conv.id;
+                  return (
+                    <button
+                      key={conv.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedConvId(conv.id);
+                        setShowMobileThreads(false);
+                      }}
+                      className={cn(
+                        "w-full rounded-xl border px-3 py-2.5 text-left transition-all duration-150",
+                        isActive
+                          ? "border-primary/45 bg-primary/10 text-foreground shadow-sm ring-1 ring-primary/20 dark:bg-primary/20"
+                          : "border-transparent bg-transparent text-foreground/90 hover:border-border/60 hover:bg-muted/50"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-semibold text-foreground">
+                          {conv.title}
+                        </span>
+                        <span
+                          className={cn(
+                            "h-2 w-2 shrink-0 rounded-full",
+                            conv.active_provider_mode === "gemini"
+                              ? "bg-emerald-500"
+                              : "bg-amber-500"
+                          )}
+                          title={
+                            conv.active_provider_mode === "gemini"
+                              ? "Gemini enabled"
+                              : "Rules Demo"
+                          }
+                        />
                       </div>
-                    </div>
-                  ) : (
-                    activeDetail?.messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={cn(
-                          "rounded-2xl border p-3.5 text-sm",
-                          msg.role === "user"
-                            ? "ml-8 border-indigo-200 bg-indigo-50/70"
-                            : "mr-8 border-border bg-card"
-                        )}
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span className="truncate">{conv.career_title ?? "General guidance"}</span>
+                        <span className="shrink-0 uppercase tracking-wider opacity-75">
+                          {conv.active_provider_mode === "rules_demo"
+                            ? "demo"
+                            : conv.active_provider_mode}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* Right ChatGPT / Gemini Conversation Stage */}
+          <section className="glass-surface flex min-h-[520px] flex-col overflow-hidden rounded-2xl border border-border/70 lg:col-span-8 lg:min-h-0 xl:col-span-9">
+            {/* Chat Thread Header */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card/40 px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 text-white shadow-sm">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate font-display text-sm font-bold text-foreground sm:text-base">
+                    {activeDetail ? activeDetail.title : "PathPilot AI Career Copilot"}
+                  </h2>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {activeDetail?.career_title
+                      ? `Track: ${activeDetail.career_title}`
+                      : "Ask about career paths, skill gaps, resume impact, or interviews"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {activeDetail ? (
+                  <Badge variant={activeDetail.used_profile_context ? "success" : "demo"}>
+                    {activeDetail.used_profile_context ? "Context Active" : "No PII Shared"}
+                  </Badge>
+                ) : null}
+                <Badge variant={isGeminiLive ? "purple" : "secondary"}>
+                  {isGeminiLive ? "Gemini Live" : "Rules Mode"}
+                </Badge>
+              </div>
+            </div>
+
+            {/* Single Clean Scrollable Message Viewport */}
+            <div className="sidebar-scroll flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+              {detailQuery.isPending && activeId ? (
+                <div className="mx-auto max-w-3xl">
+                  <LoadingState rows={4} />
+                </div>
+              ) : detailQuery.isError && activeId ? (
+                <div className="mx-auto max-w-3xl">
+                  <ErrorState
+                    description={
+                      detailQuery.error instanceof ApiError
+                        ? detailQuery.error.message
+                        : "Could not load conversation messages."
+                    }
+                    onRetry={() => void detailQuery.refetch()}
+                  />
+                </div>
+              ) : !activeId || activeDetail?.messages.length === 0 ? (
+                <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center space-y-6 py-8 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 text-white shadow-md">
+                    <Bot className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="font-display text-xl font-bold text-foreground">
+                      How can PathPilot AI help your career today?
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Choose a prompt below or ask your own question about roadmaps, resumes,
+                      projects, or placement prep.
+                    </p>
+                  </div>
+                  <div className="grid w-full gap-2.5 text-left sm:grid-cols-2">
+                    {QUICK_PROMPTS.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => void handleSendText(q)}
+                        className="rounded-xl border border-border/80 bg-card/60 p-3.5 text-xs leading-relaxed text-foreground transition hover:border-primary/45 hover:bg-primary/5 dark:hover:bg-primary/10"
                       >
-                        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold capitalize text-foreground">
-                            {msg.role === "user" ? "You" : "PathPilot Assistant"}
-                          </span>
-                          {msg.role === "assistant" ? (
-                            <Badge variant={msg.is_fallback ? "demo" : "purple"}>
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="mx-auto w-full max-w-3xl space-y-6">
+                  {activeDetail?.messages.map((msg) =>
+                    msg.role === "user" ? (
+                      <div key={msg.id} className="flex justify-end">
+                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground shadow-sm sm:max-w-[75%]">
+                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div key={msg.id} className="flex items-start gap-3.5">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 text-white shadow-sm">
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="rounded-2xl border border-border/60 bg-card/55 px-4 py-3.5 backdrop-blur-sm">
+                            <MarkdownMessage content={msg.content} />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
+                            <Badge variant={msg.is_fallback ? "demo" : "purple"} className="text-[10px]">
                               {msg.is_fallback
                                 ? "Rules-Based Demo Fallback"
-                                : `Provider: ${msg.provider_used}`}
+                                : `Gemini (${msg.provider_used})`}
                             </Badge>
-                          ) : null}
+                            {msg.tokens_used ? (
+                              <span>{msg.tokens_used} tokens</span>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => void handleCopy(msg.id, msg.content)}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                            >
+                              {copiedId === msg.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-500" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </div>
-                        <p className="whitespace-pre-line leading-relaxed text-foreground">
-                          {msg.content}
-                        </p>
                       </div>
-                    ))
+                    )
                   )}
-                  {streamingPendingUser ? (
-                    <div className="ml-8 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-sm">
-                      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-foreground">You</span>
-                      </div>
-                      <p className="whitespace-pre-line leading-relaxed text-foreground">
-                        {streamingPendingUser}
-                      </p>
-                    </div>
-                  ) : null}
-                  {streamingPendingUser ? (
-                    <div className="mr-8 rounded-2xl border border-border bg-card p-3.5 text-sm">
-                      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-foreground">PathPilot Assistant</span>
-                        <Badge variant="purple">Streaming...</Badge>
-                      </div>
-                      <p className="whitespace-pre-line leading-relaxed text-foreground">
-                        {streamingContent || "Thinking..."}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
 
+                  {streamingPendingUser ? (
+                    <>
+                      <div className="flex justify-end">
+                        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground shadow-sm sm:max-w-[75%]">
+                          <p className="whitespace-pre-wrap">{streamingPendingUser}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-3.5">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 animate-pulse items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 text-white shadow-sm">
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <div className="rounded-2xl border border-border/60 bg-card/55 px-4 py-3.5 backdrop-blur-sm">
+                            {streamingContent ? (
+                              <MarkdownMessage content={streamingContent} />
+                            ) : (
+                              <p className="text-sm text-muted-foreground">Thinking...</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : null}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
+            </div>
+
+            {/* Bottom ChatGPT / Gemini Composer Bar */}
+            <div className="shrink-0 border-t border-border/70 bg-card/50 px-4 py-3 sm:px-6">
+              <div className="mx-auto max-w-3xl space-y-2">
                 {sendMessageMutation.isError ? (
                   <div
                     role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                   >
                     {sendMessageMutation.error instanceof ApiError
                       ? sendMessageMutation.error.message
@@ -430,40 +578,57 @@ export function AssistantPage() {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (activeId && prompt.trim()) {
-                      sendMessageMutation.mutate({ convId: activeId, content: prompt.trim() });
-                    }
+                    void handleSendText(prompt);
                   }}
-                  className="space-y-2 border-t border-border pt-3"
+                  className="flex items-end gap-2 rounded-2xl border border-border/80 bg-background/80 p-2 shadow-sm transition focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-ring/20"
                 >
-                  <div className="flex gap-2">
-                    <Label htmlFor="ai-prompt-input" className="sr-only">
-                      Ask the AI Career Assistant
-                    </Label>
-                    <Input
-                      id="ai-prompt-input"
-                      value={prompt}
-                      onChange={(e) => setPrompt(e.target.value)}
-                      placeholder="Ask about skill gaps, resume bullets, or interview prep..."
-                    />
-                    <Button
-                      type="submit"
-                      variant="accent"
-                      disabled={sendMessageMutation.isPending || !prompt.trim()}
-                    >
-                      <Send className="h-4 w-4" aria-hidden="true" />
+                  <Label htmlFor="ai-prompt-input" className="sr-only">
+                    Ask the AI Career Assistant
+                  </Label>
+                  <textarea
+                    ref={composerRef}
+                    id="ai-prompt-input"
+                    rows={1}
+                    value={prompt}
+                    onChange={(e) => {
+                      setPrompt(e.target.value);
+                      e.target.style.height = "auto";
+                      e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSendText(prompt);
+                      }
+                    }}
+                    placeholder="Message PathPilot AI (Enter to send, Shift+Enter for new line)..."
+                    className="sidebar-scroll max-h-36 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    size="sm"
+                    className="h-9 shrink-0 rounded-xl px-3.5"
+                    disabled={
+                      sendMessageMutation.isPending ||
+                      createConvMutation.isPending ||
+                      !prompt.trim()
+                    }
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">
                       {sendMessageMutation.isPending ? "Sending..." : "Send"}
-                    </Button>
-                  </div>
-                  <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Guidance is advisory for career planning; verify employer criteria directly.
-                  </p>
+                    </span>
+                  </Button>
                 </form>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  Guidance is advisory for career planning; verify employer criteria directly.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </AppShell>
   );

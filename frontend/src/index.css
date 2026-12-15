@@ -113,7 +113,8 @@
   }
 
   .sidebar-scroll::-webkit-scrollbar {
-    width: 5px;
+    width: 6px;
+    height: 6px;
   }
 
   .sidebar-scroll::-webkit-scrollbar-track {
@@ -123,6 +124,10 @@
   .sidebar-scroll::-webkit-scrollbar-thumb {
     background-color: hsl(var(--border));
     border-radius: 9999px;
+  }
+
+  html {
+    scrollbar-color: hsl(var(--border)) transparent;
   }
 }
 

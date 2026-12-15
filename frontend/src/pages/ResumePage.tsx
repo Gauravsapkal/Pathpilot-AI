@@ -120,11 +120,11 @@ export function ResumePage() {
 
   return (
     <AppShell title="Resume Analyser" mode="student">
-      <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+      <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
         <div>
           <p className="font-semibold">Ephemeral PDF Processing by Default</p>
-          <p className="text-xs text-emerald-900/90">
+          <p className="text-xs text-emerald-900/90 dark:text-emerald-200/85">
             Resumes are validated (`%PDF-` signature, max 5 MB), extracted in memory via PyMuPDF +
             spaCy, and immediately discarded unless you explicitly opt into private storage.
           </p>
@@ -236,10 +236,10 @@ export function ResumePage() {
               {analyses.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-center justify-between gap-2 rounded-xl border p-3 ${
+                  className={`flex items-center justify-between gap-2 rounded-xl border p-3 transition ${
                     displayed?.id === item.id
-                      ? "border-indigo-600 bg-indigo-50/70"
-                      : "border-border"
+                      ? "border-primary/50 bg-primary/10 ring-1 ring-primary/20 dark:bg-primary/20"
+                      : "border-border hover:bg-muted/40"
                   }`}
                 >
                   <button
@@ -394,11 +394,11 @@ export function ResumePage() {
                   </div>
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5">
-                  <h4 className="text-sm font-semibold text-indigo-950">
+                <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-4 dark:border-indigo-400/25 dark:bg-indigo-500/10">
+                  <h4 className="text-sm font-semibold text-indigo-950 dark:text-indigo-100">
                     Concrete Improvement Suggestions
                   </h4>
-                  <ul className="list-disc space-y-1 pl-5 text-xs text-indigo-900">
+                  <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-indigo-900 dark:text-indigo-200/90">
                     {displayed.suggestions.map((sug) => (
                       <li key={sug}>{sug}</li>
                     ))}
