@@ -349,7 +349,7 @@ def test_gemini_ai_status_autofill_json_and_model_fallback(
 
     def _model_fallback_handler(request: httpx.Request) -> httpx.Response:
         requested_urls.append(str(request.url))
-        if "gemini-2.5-flash" in str(request.url):
+        if "gemini-3.5-flash-lite" in str(request.url):
             return httpx.Response(404, json={"error": {"message": "not found"}})
         return httpx.Response(
             200,
@@ -358,7 +358,8 @@ def test_gemini_ai_status_autofill_json_and_model_fallback(
                     {
                         "content": {
                             "parts": [
-                                {"text": f"```json\n{json.dumps(sample_gemini_json)}\n```"}
+                                {"text": "internal thinking trace", "thought": True},
+                                {"text": f"```json\n{json.dumps(sample_gemini_json)}\n```"},
                             ]
                         }
                     }
@@ -389,8 +390,8 @@ def test_gemini_ai_status_autofill_json_and_model_fallback(
         )
 
     assert len(requested_urls) == 2
-    assert "gemini-2.5-flash" in requested_urls[0]
-    assert "gemini-2.0-flash" in requested_urls[1]
+    assert "gemini-3.5-flash-lite" in requested_urls[0]
+    assert "gemini-3.1-flash-lite" in requested_urls[1]
     assert enhanced.parser_mode == "gemini_ai"
     assert enhanced.institution == "COEP Technological University"
     assert [s.name for s in enhanced.skills] == ["Python", "FastAPI", "Docker"]

@@ -41,12 +41,29 @@ def _format_context_block(context: LLMContext | None) -> str:
 
 
 def _model_candidates(configured_model: str) -> list[str]:
-    ordered = [configured_model.strip(), "gemini-2.5-flash", "gemini-2.0-flash"]
+    ordered = [
+        configured_model.strip(),
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-flash",
+    ]
     seen: list[str] = []
     for m in ordered:
         if m and m not in seen:
             seen.append(m)
     return seen
+
+
+def _extract_visible_text(parts: Any, *, separator: str = "") -> str:
+    if not isinstance(parts, list):
+        return ""
+    texts = [
+        str(p.get("text", ""))
+        for p in parts
+        if isinstance(p, dict) and p.get("text") and not p.get("thought")
+    ]
+    return separator.join(texts)
 
 
 def _strip_json_fences(raw_text: str) -> str:
@@ -94,9 +111,9 @@ class GeminiProvider(LLMProvider):
                     json=body,
                     headers={"Content-Type": "application/json"},
                 )
-                if response.status_code == 404:
+                if response.status_code in (404, 503):
                     last_error = httpx.HTTPStatusError(
-                        f"Model {model} not found",
+                        f"Model {model} unavailable ({response.status_code})",
                         request=response.request,
                         response=response,
                     )
@@ -107,7 +124,7 @@ class GeminiProvider(LLMProvider):
                 if not candidates:
                     raise RuntimeError("Gemini returned empty candidates")
                 parts = candidates[0].get("content", {}).get("parts", [])
-                text = "\n".join(str(p.get("text", "")) for p in parts if p.get("text")).strip()
+                text = _extract_visible_text(parts, separator="\n").strip()
                 if not text:
                     raise RuntimeError("Gemini returned blank response text")
                 usage = data.get("usageMetadata") or {}
@@ -165,7 +182,7 @@ class GeminiProvider(LLMProvider):
             "contents": contents,
             "generationConfig": {
                 "temperature": 0.4,
-                "maxOutputTokens": 700,
+                "maxOutputTokens": 1200,
             },
         }
         text, tokens = self._post_generate_content(body=body, timeout=20.0)
@@ -201,45 +218,57 @@ class GeminiProvider(LLMProvider):
             "contents": contents,
             "generationConfig": {
                 "temperature": 0.4,
-                "maxOutputTokens": 700,
+                "maxOutputTokens": 1200,
             },
         }
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.gemini_model}:streamGenerateContent"
-        )
 
         owns_client = self._client is None
         http = self._client or httpx.Client(timeout=30.0)
         try:
-            with http.stream(
-                "POST",
-                url,
-                params={"key": settings.gemini_api_key, "alt": "sse"},
-                json=body,
-                headers={"Content-Type": "application/json"},
-            ) as response:
-                response.raise_for_status()
-                for raw_line in response.iter_lines():
-                    line = raw_line.strip()
-                    if not line.startswith("data:"):
+            last_error: Exception | None = None
+            for model in _model_candidates(settings.gemini_model):
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:streamGenerateContent"
+                )
+                with http.stream(
+                    "POST",
+                    url,
+                    params={"key": settings.gemini_api_key, "alt": "sse"},
+                    json=body,
+                    headers={"Content-Type": "application/json"},
+                ) as response:
+                    if response.status_code in (404, 503):
+                        last_error = httpx.HTTPStatusError(
+                            f"Model {model} unavailable ({response.status_code})",
+                            request=response.request,
+                            response=response,
+                        )
                         continue
-                    payload_str = line[5:].strip()
-                    if not payload_str or payload_str == "[DONE]":
-                        continue
-                    try:
-                        chunk_obj = json.loads(payload_str)
-                    except json.JSONDecodeError:
-                        continue
-                    candidates = chunk_obj.get("candidates") or []
-                    usage = chunk_obj.get("usageMetadata") or {}
-                    tok = usage.get("totalTokenCount")
-                    tok_int = int(tok) if isinstance(tok, int) else None
-                    if candidates:
-                        parts = candidates[0].get("content", {}).get("parts", [])
-                        delta = "".join(str(p.get("text", "")) for p in parts if p.get("text"))
-                        if delta:
-                            yield delta, tok_int
+                    response.raise_for_status()
+                    for raw_line in response.iter_lines():
+                        line = raw_line.strip()
+                        if not line.startswith("data:"):
+                            continue
+                        payload_str = line[5:].strip()
+                        if not payload_str or payload_str == "[DONE]":
+                            continue
+                        try:
+                            chunk_obj = json.loads(payload_str)
+                        except json.JSONDecodeError:
+                            continue
+                        candidates = chunk_obj.get("candidates") or []
+                        usage = chunk_obj.get("usageMetadata") or {}
+                        tok = usage.get("totalTokenCount")
+                        tok_int = int(tok) if isinstance(tok, int) else None
+                        if candidates:
+                            parts = candidates[0].get("content", {}).get("parts", [])
+                            delta = _extract_visible_text(parts, separator="")
+                            if delta:
+                                yield delta, tok_int
+                    return
+            if last_error is not None:
+                raise last_error
         finally:
             if owns_client:
                 http.close()
