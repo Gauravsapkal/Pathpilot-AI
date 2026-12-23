@@ -320,7 +320,7 @@ export function ProjectsPage() {
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       {proj.description}
                     </p>
-                    <p className="rounded-lg border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs text-indigo-950">
+                    <p className="rounded-lg border border-indigo-200/70 bg-indigo-50/50 px-3 py-2 text-xs text-indigo-950 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-100">
                       <strong>Why Recommended:</strong> {proj.recommendation_reason}
                     </p>
                     <div className="flex flex-wrap gap-1.5">

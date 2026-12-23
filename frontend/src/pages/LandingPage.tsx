@@ -127,10 +127,10 @@ export function LandingPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 pt-5">
-                  <div className="rounded-xl bg-indigo-50/70 p-4">
+                  <div className="rounded-xl bg-indigo-50/70 p-4 dark:bg-indigo-500/15">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">Data Analyst</span>
-                      <span className="font-display text-lg font-extrabold text-indigo-700">
+                      <span className="font-display text-lg font-extrabold text-indigo-700 dark:text-cyan-300">
                         89% Fit
                       </span>
                     </div>

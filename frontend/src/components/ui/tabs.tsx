@@ -48,7 +48,7 @@ export function Tabs({ items, value, onValueChange, className }: TabsProps) {
             onClick={() => onValueChange(item.id)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5 sm:py-1.5 sm:text-sm",
               active
                 ? "bg-card text-foreground shadow-soft ring-1 ring-border/70"
                 : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
@@ -59,7 +59,9 @@ export function Tabs({ items, value, onValueChange, className }: TabsProps) {
               <span
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
-                  active ? "bg-indigo-50 text-indigo-700" : "bg-background text-muted-foreground"
+                  active
+                    ? "bg-indigo-50 text-indigo-700 dark:bg-cyan-400/15 dark:text-cyan-200"
+                    : "bg-background text-muted-foreground"
                 )}
               >
                 {item.count}

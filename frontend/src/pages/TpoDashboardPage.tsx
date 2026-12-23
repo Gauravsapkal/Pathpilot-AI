@@ -7,6 +7,7 @@ import {
   Edit3,
   ExternalLink,
   FilePlus2,
+  FileSpreadsheet,
   GraduationCap,
   Lock,
   MousePointerClick,
@@ -17,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { TpoPerformanceBarChart } from "@/components/shared/Charts";
@@ -43,7 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
-import { ApiError, apiRequest } from "@/lib/api";
+import { ApiError, apiRequest, fetchWithAuth } from "@/lib/api";
 
 interface TPOProfile {
   id: string;
@@ -116,16 +118,78 @@ const OPP_STATUS_BADGE: Record<
 
 export function TpoDashboardPage() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const initialTab =
+    tabParam === "overview" || tabParam === "opportunities" || tabParam === "profile"
+      ? tabParam
+      : "all";
+  const [activeTab, setActiveTabState] = useState(initialTab);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+
+  useEffect(() => {
+    const next =
+      tabParam === "overview" || tabParam === "opportunities" || tabParam === "profile"
+        ? tabParam
+        : "all";
+    setActiveTabState(next);
+  }, [tabParam]);
+
+  const setActiveTab = (nextTab: string) => {
+    setActiveTabState(nextTab);
+    setSearchParams(nextTab === "all" ? {} : { tab: nextTab });
+  };
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOpp, setEditingOpp] = useState<TPOOpportunityItem | null>(null);
   const [managingOpp, setManagingOpp] = useState<TPOOpportunityItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TPOOpportunityItem | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [downloadingOppId, setDownloadingOppId] = useState<string | null>(null);
+
+  const handleDownloadExcel = async (opp: TPOOpportunityItem) => {
+    setActionFeedback(null);
+    setDownloadingOppId(opp.id);
+    try {
+      const resp = await fetchWithAuth(
+        `/tpo/opportunities/${opp.id}/applicants/export?format=xlsx`,
+        { accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
+      );
+      if (!resp.ok) {
+        throw new Error(`Could not download Excel sheet (HTTP ${resp.status})`);
+      }
+      const blob = await resp.blob();
+      const disposition = resp.headers.get("content-disposition") || "";
+      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const slug = `${opp.company}_${opp.title}`
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 48);
+      const downloadName = filenameMatch?.[1] || `applicants_${slug || opp.id.slice(0, 8)}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = downloadName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setActionFeedback(
+        `Downloaded Excel roster (${opp.applications_count} applicant${
+          opp.applications_count === 1 ? "" : "s"
+        }) for ${opp.title}.`
+      );
+    } catch (err) {
+      setActionFeedback(
+        err instanceof Error ? err.message : "Could not download applicants Excel sheet."
+      );
+    } finally {
+      setDownloadingOppId(null);
+    }
+  };
 
   // Institutional profile form state
   const [fullName, setFullName] = useState("");
@@ -326,7 +390,7 @@ export function TpoDashboardPage() {
                     </CardTitle>
                     <CardDescription className="text-amber-900 dark:text-amber-200/90">
                       {profile.approval_status === "pending"
-                        ? "A PathPilot administrator must approve your campus placement cell before you can create or publish opportunities."
+                        ? "Your TPO account is awaiting approval. Verify your email, then have a PathPilot Administrator sign in to /admin -> TPO Approvals and click Approve to unlock campus opportunity publishing."
                         : profile.rejection_reason ||
                           "Your TPO publishing privileges are currently paused. Contact an administrator."}
                     </CardDescription>
@@ -362,13 +426,13 @@ export function TpoDashboardPage() {
         )}
 
         {actionFeedback ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
             {actionFeedback}
           </div>
         ) : null}
 
         {(publishMutation.isError || closeMutation.isError || deleteMutation.isError) ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-900">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
             {((publishMutation.error || closeMutation.error || deleteMutation.error) instanceof
             ApiError
               ? (publishMutation.error || closeMutation.error || deleteMutation.error)?.message
@@ -499,9 +563,9 @@ export function TpoDashboardPage() {
                           key={item.id}
                           className="rounded-xl border border-border/80 bg-muted/20 p-3 text-xs"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-foreground">{item.action}</span>
-                            <span className="text-[11px] text-muted-foreground">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 font-semibold text-foreground">{item.action}</span>
+                            <span className="shrink-0 text-[11px] text-muted-foreground">
                               {new Date(item.created_at).toLocaleDateString()}
                             </span>
                           </div>
@@ -580,114 +644,234 @@ export function TpoDashboardPage() {
                   onAction={isApproved ? openCreateModal : undefined}
                 />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Role & Company</TableHead>
-                      <TableHead>Type & Mode</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Engagement</TableHead>
-                      <TableHead>Deadline</TableHead>
-                      <TableHead className="text-right">Workflow</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  <div className="space-y-3 md:hidden">
                     {opportunities.map((opp) => (
-                      <TableRow key={opp.id}>
-                        <TableCell>
-                          <p className="font-semibold text-foreground">{opp.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {opp.company} • {opp.location}
-                            {opp.compensation_label ? ` • ${opp.compensation_label}` : ""}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          <p className="text-xs font-medium capitalize text-foreground">
-                            {opp.opportunity_type.replace(/_/g, " ")}
-                          </p>
-                          <p className="text-xs capitalize text-muted-foreground">
-                            {opp.remote_type}
-                          </p>
-                        </TableCell>
-                        <TableCell>
+                      <div
+                        key={opp.id}
+                        className="rounded-xl border border-border/80 bg-card/70 p-3.5 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground">{opp.title}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {opp.company} • {opp.location}
+                              {opp.compensation_label ? ` • ${opp.compensation_label}` : ""}
+                            </p>
+                          </div>
                           <Badge variant={OPP_STATUS_BADGE[opp.opportunity_status]}>
                             {opp.opportunity_status}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {opp.views_count} views • {opp.external_apply_clicks} clicks •{" "}
-                          {opp.applications_count} apps
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {opp.deadline_at ? new Date(opp.deadline_at).toLocaleDateString() : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Badge variant="outline" className="capitalize">
+                            {opp.opportunity_type.replace(/_/g, " ")} · {opp.remote_type}
+                          </Badge>
+                          <span>
+                            {opp.views_count} views • {opp.external_apply_clicks} clicks •{" "}
+                            {opp.applications_count} apps
+                          </span>
+                          {opp.deadline_at ? (
+                            <span>Due {new Date(opp.deadline_at).toLocaleDateString()}</span>
+                          ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setManagingOpp(opp)}
+                          >
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                            Applicants ({opp.applications_count})
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={downloadingOppId === opp.id}
+                            onClick={() => void handleDownloadExcel(opp)}
+                          >
+                            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                            {downloadingOppId === opp.id ? "Exporting..." : "Excel"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!isApproved}
+                            onClick={() => openEditModal(opp)}
+                          >
+                            Edit
+                          </Button>
+                          {opp.opportunity_status === "draft" ||
+                          opp.opportunity_status === "closed" ? (
+                            <Button
+                              size="sm"
+                              variant="accent"
+                              disabled={!isApproved || publishMutation.isPending}
+                              onClick={() => publishMutation.mutate(opp.id)}
+                            >
+                              Publish
+                            </Button>
+                          ) : null}
+                          {opp.opportunity_status === "published" ? (
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => setManagingOpp(opp)}
+                              disabled={!isApproved || closeMutation.isPending}
+                              onClick={() => closeMutation.mutate(opp.id)}
                             >
-                              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                              Manage Drive
+                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              Close
                             </Button>
+                          ) : null}
+                          {opp.apply_url ? (
                             <Button
                               size="sm"
-                              variant="outline"
-                              disabled={!isApproved}
-                              onClick={() => openEditModal(opp)}
+                              variant="ghost"
+                              asChild
+                              aria-label={`Open apply URL for ${opp.title}`}
                             >
-                              Edit
+                              <a href={opp.apply_url} target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              </a>
                             </Button>
-                            {opp.opportunity_status === "draft" ||
-                            opp.opportunity_status === "closed" ? (
-                              <Button
-                                size="sm"
-                                variant="accent"
-                                disabled={!isApproved || publishMutation.isPending}
-                                onClick={() => publishMutation.mutate(opp.id)}
-                              >
-                                Publish
-                              </Button>
-                            ) : null}
-                            {opp.opportunity_status === "published" ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!isApproved || closeMutation.isPending}
-                                onClick={() => closeMutation.mutate(opp.id)}
-                              >
-                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                Close
-                              </Button>
-                            ) : null}
-                            {opp.apply_url ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                aria-label={`Open apply URL for ${opp.title}`}
-                              >
-                                <a href={opp.apply_url} target="_blank" rel="noopener noreferrer">
-                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                </a>
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={!isApproved || deleteMutation.isPending}
-                              onClick={() => setDeleteTarget(opp)}
-                              aria-label={`Delete ${opp.title}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!isApproved || deleteMutation.isPending}
+                            onClick={() => setDeleteTarget(opp)}
+                            aria-label={`Delete ${opp.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
+                  </div>
+
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Role &amp; Company</TableHead>
+                          <TableHead>Type &amp; Mode</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Engagement</TableHead>
+                          <TableHead>Deadline</TableHead>
+                          <TableHead className="text-right">Workflow</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {opportunities.map((opp) => (
+                          <TableRow key={opp.id}>
+                            <TableCell>
+                              <p className="font-semibold text-foreground">{opp.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {opp.company} • {opp.location}
+                                {opp.compensation_label ? ` • ${opp.compensation_label}` : ""}
+                              </p>
+                            </TableCell>
+                            <TableCell>
+                              <p className="text-xs font-medium capitalize text-foreground">
+                                {opp.opportunity_type.replace(/_/g, " ")}
+                              </p>
+                              <p className="text-xs capitalize text-muted-foreground">
+                                {opp.remote_type}
+                              </p>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={OPP_STATUS_BADGE[opp.opportunity_status]}>
+                                {opp.opportunity_status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {opp.views_count} views • {opp.external_apply_clicks} clicks •{" "}
+                              {opp.applications_count} apps
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {opp.deadline_at ? new Date(opp.deadline_at).toLocaleDateString() : "—"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setManagingOpp(opp)}
+                                >
+                                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Applicants ({opp.applications_count})
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={downloadingOppId === opp.id}
+                                  onClick={() => void handleDownloadExcel(opp)}
+                                  title="Download applied students Excel (.xlsx) sheet"
+                                >
+                                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {downloadingOppId === opp.id ? "Exporting..." : "Excel"}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!isApproved}
+                                  onClick={() => openEditModal(opp)}
+                                >
+                                  Edit
+                                </Button>
+                                {opp.opportunity_status === "draft" ||
+                                opp.opportunity_status === "closed" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="accent"
+                                    disabled={!isApproved || publishMutation.isPending}
+                                    onClick={() => publishMutation.mutate(opp.id)}
+                                  >
+                                    Publish
+                                  </Button>
+                                ) : null}
+                                {opp.opportunity_status === "published" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={!isApproved || closeMutation.isPending}
+                                    onClick={() => closeMutation.mutate(opp.id)}
+                                  >
+                                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Close
+                                  </Button>
+                                ) : null}
+                                {opp.apply_url ? (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    asChild
+                                    aria-label={`Open apply URL for ${opp.title}`}
+                                  >
+                                    <a href={opp.apply_url} target="_blank" rel="noopener noreferrer">
+                                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </a>
+                                  </Button>
+                                ) : null}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!isApproved || deleteMutation.isPending}
+                                  onClick={() => setDeleteTarget(opp)}
+                                  aria-label={`Delete ${opp.title}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -696,10 +880,15 @@ export function TpoDashboardPage() {
         {activeTab === "all" || activeTab === "profile" ? (
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-                Institutional Placement Profile
-              </CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 shrink-0 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
+                  Institutional Placement Profile
+                </CardTitle>
+                <Badge variant={APPROVAL_BADGE[profile.approval_status]} className="shrink-0 capitalize">
+                  {profile.approval_status}
+                </Badge>
+              </div>
               <CardDescription>
                 Manage your officer credentials and college placement cell metadata ({profile.official_email})
               </CardDescription>
@@ -760,7 +949,7 @@ export function TpoDashboardPage() {
                 </div>
 
                 {updateProfileMutation.isError ? (
-                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900 sm:col-span-2">
+                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900 dark:border dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200 sm:col-span-2">
                     {updateProfileMutation.error instanceof ApiError
                       ? updateProfileMutation.error.message
                       : "Could not save profile changes."}
@@ -768,7 +957,7 @@ export function TpoDashboardPage() {
                 ) : null}
 
                 {savedNotice ? (
-                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 sm:col-span-2">
+                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 sm:col-span-2">
                     {savedNotice}
                   </p>
                 ) : null}

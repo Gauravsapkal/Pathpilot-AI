@@ -122,7 +122,7 @@ export function StudentDashboardPage() {
             </Button>
             {profile.portfolio_slug ? (
               <Button asChild size="sm" variant="outline">
-                <Link to={`/portfolio/${profile.portfolio_slug}`} target="_blank">
+                <Link to={`/portfolio/${profile.portfolio_slug}`}>
                   Share Portfolio
                 </Link>
               </Button>
@@ -212,7 +212,7 @@ export function StudentDashboardPage() {
                 ? `Latest: ${campusAppsQuery.data.data[0].company} (${campusAppsQuery.data.data[0].status.replace(/_/g, " ")})`
                 : `${DEMO_JOBS.length}+ campus & remote roles ready to explore.`}
             </p>
-            <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700">
+            <Button asChild variant="ghost" size="sm" className="mt-2 h-7 px-0 text-indigo-700 dark:text-cyan-300">
               <Link to="/jobs?tab=applications">View Campus Applications</Link>
             </Button>
           </CardContent>
@@ -221,14 +221,14 @@ export function StudentDashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-6">
-          <CardHeader className="flex flex-row items-start justify-between gap-2">
-            <div>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
               <CardTitle>Your Career Recommendations</CardTitle>
               <CardDescription>
                 Weighted deterministic fit (50% skills · 30% interests · 20% education)
               </CardDescription>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 sm:shrink-0">
               <Button
                 type="button"
                 size="sm"
@@ -263,12 +263,12 @@ export function StudentDashboardPage() {
                   key={rec.id}
                   className="rounded-xl border border-border bg-muted/25 p-3.5 transition hover:border-indigo-200"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Compass className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Compass className="h-4 w-4 shrink-0 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
                       <span className="font-semibold text-foreground">{rec.career_title}</span>
                     </div>
-                    <Badge variant="success">
+                    <Badge variant="success" className="shrink-0 whitespace-nowrap">
                       #{rec.rank} · {rec.total_score}%
                     </Badge>
                   </div>
@@ -280,15 +280,17 @@ export function StudentDashboardPage() {
         </Card>
 
         <Card className="lg:col-span-6">
-          <CardHeader className="flex flex-row items-start justify-between gap-2">
-            <div>
+          <CardHeader className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
               <CardTitle className="flex items-center gap-2">
-                <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <History className="h-4 w-4 shrink-0 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
                 Skill Development History
               </CardTitle>
               <CardDescription>Live log of skills added or upgraded in PostgreSQL</CardDescription>
             </div>
-            <Badge variant="success">Live DB</Badge>
+            <Badge variant="success" className="shrink-0 whitespace-nowrap">
+              Live DB
+            </Badge>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {!progress || progress.skill_progress_history.length === 0 ? (
@@ -347,7 +349,7 @@ export function StudentDashboardPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="demo">Demo Listing</Badge>
-                  <span className="text-xs font-semibold text-indigo-700">
+                  <span className="text-xs font-semibold text-indigo-700 dark:text-cyan-300">
                     {job.matchPreview}% Fit
                   </span>
                 </div>
@@ -357,11 +359,11 @@ export function StudentDashboardPage() {
                 </p>
               </div>
               <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3 text-xs">
-                <span className="inline-flex items-center gap-1 text-emerald-700">
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {job.experienceLevel}
                 </span>
-                <Link to="/jobs" className="font-semibold text-indigo-600 hover:text-indigo-700">
+                <Link to="/jobs" className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-cyan-300 dark:hover:text-cyan-200">
                   Inspect
                 </Link>
               </div>

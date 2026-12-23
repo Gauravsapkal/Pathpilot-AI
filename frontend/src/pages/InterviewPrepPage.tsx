@@ -274,13 +274,14 @@ export function InterviewPrepPage() {
                 </Card>
               ))}
 
-              <div className="sticky bottom-4 flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-card/95 p-4 shadow-elevated backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+              <div className="sticky bottom-3 flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-card/95 p-4 shadow-elevated backdrop-blur dark:border-indigo-400/30 sm:bottom-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm font-medium text-foreground">
                   {answeredEntries.length} response(s) drafted for evaluation
                 </p>
                 <Button
                   type="button"
                   variant="accent"
+                  className="w-full sm:w-auto"
                   disabled={answeredEntries.length === 0 || submitSessionMutation.isPending}
                   onClick={() =>
                     submitSessionMutation.mutate({

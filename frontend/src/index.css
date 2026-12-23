@@ -60,6 +60,10 @@
 
   html {
     scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -67,8 +71,16 @@
       Roboto, sans-serif;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    overflow-x: hidden;
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-y: contain;
     -webkit-font-smoothing: antialiased;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
   }
 
   h1,

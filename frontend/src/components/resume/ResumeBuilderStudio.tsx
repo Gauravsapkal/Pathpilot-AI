@@ -295,11 +295,13 @@ export function ResumeBuilderStudio({
           </div>
 
           <div className="space-y-2 rounded-xl border border-border/80 bg-muted/30 p-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-foreground">
                 Integrate Missing Role Skills ({selectedMissing.length} selected)
               </p>
-              <Badge variant="outline">Honest Integration</Badge>
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap">
+                Honest Integration
+              </Badge>
             </div>
             {missingCandidates.length > 0 ? (
               <div className="flex flex-wrap gap-2">
@@ -507,7 +509,7 @@ export function ResumeBuilderStudio({
         ) : null}
 
         {!tailored ? (
-          <Card className="no-print flex min-h-[460px] flex-col items-center justify-center p-8 text-center">
+          <Card className="no-print flex min-h-[280px] flex-col items-center justify-center p-5 text-center sm:min-h-[420px] sm:p-8">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Sparkles className="h-6 w-6" aria-hidden="true" />
             </div>
@@ -523,7 +525,7 @@ export function ResumeBuilderStudio({
         ) : (
           <div
             id="printable-resume-sheet"
-            className="rounded-2xl border border-slate-200 bg-white p-7 text-slate-900 shadow-elevated sm:p-10"
+            className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-elevated sm:p-8 lg:p-10"
           >
             <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <Badge variant={tailored.generation_mode === "gemini_ai" ? "purple" : "secondary"}>
@@ -657,7 +659,7 @@ export function ResumeBuilderStudio({
                             ) : null}
                           </p>
                           {pr.url ? (
-                            <span className="text-xs text-indigo-700 underline">{pr.url}</span>
+                            <span className="break-all text-xs text-indigo-700 underline">{pr.url}</span>
                           ) : null}
                         </div>
                         <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-800">

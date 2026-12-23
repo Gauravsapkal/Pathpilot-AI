@@ -1,9 +1,11 @@
 import { Menu, Sparkles, X } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { useScrollLock } from "@/lib/scrollLock";
 import { ThemeToggle } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +18,21 @@ export function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const location = useLocation();
   const { user } = useAuth();
+
+  useScrollLock(mobileOpen);
+
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
 
   return (
     <header className="glass-nav sticky top-0 z-40 border-b border-border/70">
@@ -63,7 +80,7 @@ export function PublicNavbar() {
               to={
                 user.role === "student" ? "/dashboard" : user.role === "tpo" ? "/tpo" : "/admin"
               }
-              className="rounded-lg px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+              className="rounded-lg px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:text-cyan-300 dark:hover:bg-indigo-500/15"
             >
               Workspace
             </Link>
@@ -97,60 +114,87 @@ export function PublicNavbar() {
           )}
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="md:hidden"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen((v) => !v)}
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </Button>
+        <div className="flex items-center gap-1.5 md:hidden">
+          <ThemeToggle />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((v) => !v)}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
+        </div>
       </div>
 
-      {mobileOpen ? (
-        <div className="border-t border-border bg-card px-4 py-4 md:hidden">
-          <nav aria-label="Mobile main navigation" className="space-y-1">
-            {PUBLIC_LINKS.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
+      {mobileOpen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-x-0 bottom-0 top-16 z-50 flex touch-none flex-col overscroll-none md:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile menu"
+            >
+              <div
+                className="fixed inset-0 top-16 touch-none bg-slate-950/50 backdrop-blur-sm"
                 onClick={() => setMobileOpen(false)}
-                className="block rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-4 flex flex-col gap-2">
-            {user ? (
-              <Button asChild variant="accent" className="w-full">
-                <Link
-                  to={user.role === "student" ? "/dashboard" : "/admin"}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Open Dashboard
-                </Link>
-              </Button>
-            ) : (
-              <>
-                <Button asChild variant="outline" className="w-full">
-                  <Link to="/login" onClick={() => setMobileOpen(false)}>
-                    Sign In
-                  </Link>
-                </Button>
-                <Button asChild variant="accent" className="w-full">
-                  <Link to="/register" onClick={() => setMobileOpen(false)}>
-                    Create Student Account
-                  </Link>
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      ) : null}
+              />
+              <div className="sidebar-scroll relative z-10 max-h-full touch-pan-y overflow-y-auto overscroll-contain border-t border-border bg-card px-4 py-4 shadow-elevated">
+                <nav aria-label="Mobile main navigation" className="space-y-1">
+                  {PUBLIC_LINKS.map((link) => (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      onClick={() => setMobileOpen(false)}
+                      className="block rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+                <div className="mt-4 flex flex-col gap-2">
+                  {user ? (
+                    <Button asChild variant="accent" className="w-full">
+                      <Link
+                        to={
+                          user.role === "student"
+                            ? "/dashboard"
+                            : user.role === "tpo"
+                              ? "/tpo"
+                              : "/admin"
+                        }
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        Open Dashboard
+                      </Link>
+                    </Button>
+                  ) : (
+                    <>
+                      <Button asChild variant="outline" className="w-full">
+                        <Link to="/tpo/login" onClick={() => setMobileOpen(false)}>
+                          TPO Placement Portal
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" className="w-full">
+                        <Link to="/login" onClick={() => setMobileOpen(false)}>
+                          Sign In
+                        </Link>
+                      </Button>
+                      <Button asChild variant="accent" className="w-full">
+                        <Link to="/register" onClick={() => setMobileOpen(false)}>
+                          Create Student Account
+                        </Link>
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </header>
   );
 }

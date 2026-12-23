@@ -17,6 +17,7 @@ import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
+import { resolveWorkspaceMode } from "@/lib/workspace";
 import { DemoBanner } from "@/components/shared/DemoBanner";
 import { NotificationPreferencesCard } from "@/components/shared/NotificationPreferencesCard";
 import { SearchBar } from "@/components/shared/SearchBar";
@@ -149,11 +150,10 @@ interface JobSearchPage {
   items: JobSummary[];
   total: number;
   page: number;
-  page_size: intLike;
+  page_size: number;
   total_pages: number;
   sources: JobSourceStatus[];
 }
-type intLike = number;
 
 interface JobApplicationItem {
   id: string;
@@ -206,6 +206,7 @@ function formatCompensation(
 }
 
 function PublicJobsPreviewShell() {
+  const { user } = useAuth();
   const [query, setQuery] = React.useState("");
   const [workMode, setWorkMode] = React.useState("all");
   const [savedIds, setSavedIds] = React.useState<string[]>(["demo-job-1"]);
@@ -230,7 +231,7 @@ function PublicJobsPreviewShell() {
   });
 
   return (
-    <AppShell title="Job Discovery" mode="student">
+    <AppShell title="Job Discovery" mode={resolveWorkspaceMode(user?.role)}>
       <DemoBanner
         title="Sample Preview Mode — Sign In for Live Synced Jobs"
         description="Unauthenticated visitors see clearly marked sample cards. Sign in with a verified student account to search PostgreSQL-cached real jobs (Himalayas, Greenhouse, Lever, Adzuna), view skill match scores, save jobs, and track applications."
@@ -358,7 +359,7 @@ function PublicJobsPreviewShell() {
       >
         {selectedJob ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
               Sign in with a verified student account to inspect real synced postings, save jobs to
               PostgreSQL, and track your application status.
             </div>
@@ -378,6 +379,10 @@ function PublicJobsPreviewShell() {
 }
 
 function LiveJobsWorkspace() {
+  const { user } = useAuth();
+  const isStudent = user?.role === "student";
+  const isTpo = user?.role === "tpo";
+  const mode = resolveWorkspaceMode(user?.role);
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { connected } = useRealtime();
@@ -402,6 +407,7 @@ function LiveJobsWorkspace() {
   const [trackerStatus, setTrackerStatus] = React.useState<ApplicationStatus>("applied");
   const [trackerNotes, setTrackerNotes] = React.useState("");
   const [campusCoverNote, setCampusCoverNote] = React.useState("");
+  const [campusContactPhone, setCampusContactPhone] = React.useState("");
 
   const [alertKeywords, setAlertKeywords] = React.useState("");
   const [alertLocation, setAlertLocation] = React.useState("");
@@ -462,21 +468,25 @@ function LiveJobsWorkspace() {
   const savedQuery = useQuery({
     queryKey: ["jobs-saved"],
     queryFn: () => apiRequest<JobSummary[]>("/jobs/saved"),
+    enabled: isStudent,
   });
 
   const applicationsQuery = useQuery({
     queryKey: ["applications-me"],
     queryFn: () => apiRequest<JobApplicationItem[]>("/applications/me"),
+    enabled: isStudent,
   });
 
   const campusAppsQuery = useQuery({
     queryKey: ["campus-applications-me"],
     queryFn: () => apiRequest<CampusApplicationItem[]>("/campus-applications/me"),
+    enabled: isStudent,
   });
 
   const alertsQuery = useQuery({
     queryKey: ["job-alerts"],
     queryFn: () => apiRequest<JobAlertItem[]>("/job-alerts"),
+    enabled: isStudent,
   });
 
   const detailQuery = useQuery({
@@ -594,14 +604,26 @@ function LiveJobsWorkspace() {
   });
 
   const campusApplyMutation = useMutation({
-    mutationFn: ({ jobId, coverNote }: { jobId: string; coverNote?: string }) =>
+    mutationFn: ({
+      jobId,
+      coverNote,
+      contactPhone,
+    }: {
+      jobId: string;
+      coverNote?: string;
+      contactPhone?: string;
+    }) =>
       apiRequest<CampusApplicationItem>(`/jobs/${jobId}/campus-apply`, {
         method: "POST",
-        body: JSON.stringify({ cover_note: coverNote?.trim() || null }),
+        body: JSON.stringify({
+          cover_note: coverNote?.trim() || null,
+          contact_phone: contactPhone?.trim() || null,
+        }),
       }),
     onSuccess: (_res, vars) => {
       setCampusCoverNote("");
       void queryClient.invalidateQueries({ queryKey: ["campus-applications-me"] });
+      void queryClient.invalidateQueries({ queryKey: ["student-profile-me"] });
       void queryClient.invalidateQueries({ queryKey: ["jobs-search"] });
       void queryClient.invalidateQueries({ queryKey: ["jobs-saved"] });
       void queryClient.invalidateQueries({ queryKey: ["job-detail", vars.jobId] });
@@ -630,7 +652,7 @@ function LiveJobsWorkspace() {
   const renderJobCard = (job: JobSummary) => (
     <Card key={job.id} className="hover:border-indigo-200">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1.5">
+        <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             {job.is_tpo_posted ? (
               <Badge variant="purple" className="gap-1">
@@ -666,13 +688,13 @@ function LiveJobsWorkspace() {
           <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-medium text-foreground">{job.company}</span>
             {job.is_tpo_posted && job.posted_by_institution ? (
-              <span className="inline-flex items-center gap-1 text-indigo-700 font-medium">
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 font-medium text-indigo-700 dark:text-cyan-300">
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {job.posted_by_institution}
               </span>
             ) : null}
             <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {job.location}
             </span>
             <span>
@@ -680,8 +702,8 @@ function LiveJobsWorkspace() {
                 formatCompensation(job.salary_min, job.salary_max, job.salary_currency)}
             </span>
             {job.deadline_at ? (
-              <span className="inline-flex items-center gap-1 text-amber-700">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Deadline {new Date(job.deadline_at).toLocaleDateString()}
               </span>
             ) : null}
@@ -689,42 +711,50 @@ function LiveJobsWorkspace() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={job.match_score >= 70 ? "success" : "default"}>
-            {job.match_score}% Match
-          </Badge>
-          <Button
-            type="button"
-            variant={job.is_saved ? "secondary" : "outline"}
-            size="sm"
-            disabled={toggleSaveMutation.isPending}
-            onClick={() => toggleSaveMutation.mutate({ jobId: job.id, isSaved: job.is_saved })}
-          >
-            {job.is_saved ? (
-              <>
-                <BookmarkCheck className="h-4 w-4 text-indigo-700" aria-hidden="true" />
-                Saved
-              </>
-            ) : (
-              <>
-                <Bookmark className="h-4 w-4" aria-hidden="true" />
-                Save
-              </>
-            )}
-          </Button>
+          {isStudent ? (
+            <Badge variant={job.match_score >= 70 ? "success" : "default"}>
+              {job.match_score}% Match
+            </Badge>
+          ) : null}
+          {isStudent ? (
+            <Button
+              type="button"
+              variant={job.is_saved ? "secondary" : "outline"}
+              size="sm"
+              disabled={toggleSaveMutation.isPending}
+              onClick={() => toggleSaveMutation.mutate({ jobId: job.id, isSaved: job.is_saved })}
+            >
+              {job.is_saved ? (
+                <>
+                  <BookmarkCheck className="h-4 w-4 text-indigo-700 dark:text-cyan-300" aria-hidden="true" />
+                  Saved
+                </>
+              ) : (
+                <>
+                  <Bookmark className="h-4 w-4" aria-hidden="true" />
+                  Save
+                </>
+              )}
+            </Button>
+          ) : null}
           <Button type="button" size="sm" onClick={() => setSelectedJobId(job.id)}>
-            {job.accept_portal_applications && !job.campus_application_status
-              ? "Inspect & Apply"
-              : "Inspect & Track"}
+            {!isStudent
+              ? "View Details"
+              : job.accept_portal_applications && !job.campus_application_status
+                ? "Inspect & Apply"
+                : "Inspect & Track"}
           </Button>
           {job.apply_url ? (
             <a
               href={job.apply_url}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => externalClickMutation.mutate(job.id)}
+              onClick={() => {
+                if (isStudent) externalClickMutation.mutate(job.id);
+              }}
               className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
             >
-              Apply Now
+              {isStudent ? "Apply Now" : "External Link"}
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : null}
@@ -737,7 +767,7 @@ function LiveJobsWorkspace() {
             job.required_skills.map((skill) => (
               <Badge
                 key={skill}
-                variant={job.matched_skills.includes(skill) ? "success" : "outline"}
+                variant={(job.matched_skills ?? []).includes(skill) ? "success" : "outline"}
               >
                 {skill}
               </Badge>
@@ -755,11 +785,16 @@ function LiveJobsWorkspace() {
   );
 
   return (
-    <AppShell title="Job Discovery & Applications" mode="student">
+    <AppShell
+      title={isTpo ? "Published Student Job Board" : "Job Discovery & Applications"}
+      mode={mode}
+    >
       <div className="glass-surface flex flex-col gap-3 rounded-2xl border border-blue-200/70 bg-blue-50/55 p-4 dark:border-cyan-400/20 dark:bg-blue-500/10 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            Cached Provider Feed (Zero Request-Time Scraping)
+            {isTpo
+              ? "TPO Student-View Preview — Live Campus & External Feed"
+              : "Cached Provider Feed (Zero Request-Time Scraping)"}
           </p>
           <p className="text-xs text-muted-foreground">
             {searchPage?.sources
@@ -768,28 +803,35 @@ function LiveJobsWorkspace() {
               .join(" · ") || "PostgreSQL job index"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={connected ? "success" : "secondary"} className="gap-1">
             <Radio className="h-3 w-3" aria-hidden="true" />
             {connected ? "WebSocket Live" : "Connecting Live Updates"}
           </Badge>
+          {isTpo ? (
+            <Button asChild size="sm" variant="accent">
+              <Link to="/tpo?tab=opportunities">Manage Campus Drives</Link>
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={handleTabChange}
-        items={[
-          { id: "discover", label: "Discover Jobs", count: searchPage?.total ?? 0 },
-          { id: "saved", label: "Saved Jobs", count: savedJobs.length },
-          {
-            id: "applications",
-            label: "Applications",
-            count: applications.length + campusApplications.length,
-          },
-          { id: "alerts", label: "Job Alerts", count: alerts.length },
-        ]}
-      />
+      {isStudent ? (
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          items={[
+            { id: "discover", label: "Discover Jobs", count: searchPage?.total ?? 0 },
+            { id: "saved", label: "Saved Jobs", count: savedJobs.length },
+            {
+              id: "applications",
+              label: "Applications",
+              count: applications.length + campusApplications.length,
+            },
+            { id: "alerts", label: "Job Alerts", count: alerts.length },
+          ]}
+        />
+      ) : null}
 
       {activeTab === "discover" ? (
         <div className="space-y-4">
@@ -1354,15 +1396,15 @@ function LiveJobsWorkspace() {
         {detailQuery.isPending ? (
           <LoadingState rows={3} />
         ) : detailQuery.data?.data ? (
-          <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 text-sm">
+          <div className="space-y-4">
+            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3.5 text-sm dark:border-indigo-400/25 dark:bg-indigo-500/15">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-indigo-950">
+                <span className="font-semibold text-indigo-950 dark:text-indigo-100">
                   Match Compatibility: {detailQuery.data.data.match_breakdown.match_score}%
                 </span>
                 <Badge variant="purple">{detailQuery.data.data.source_name}</Badge>
               </div>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-indigo-900">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-indigo-900 dark:text-indigo-200">
                 {detailQuery.data.data.match_breakdown.match_reasons.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
@@ -1404,7 +1446,7 @@ function LiveJobsWorkspace() {
                     Posted by TPO ({detailQuery.data.data.posted_by_institution || "Campus Cell"})
                   </p>
                   {detailQuery.data.data.deadline_at ? (
-                    <p className="text-amber-800">
+                    <p className="text-amber-800 dark:text-amber-300">
                       Application Deadline:{" "}
                       {new Date(detailQuery.data.data.deadline_at).toLocaleString()}
                     </p>
@@ -1467,7 +1509,8 @@ function LiveJobsWorkspace() {
               </div>
             ) : null}
 
-            {detailQuery.data.data.is_tpo_posted &&
+            {isStudent &&
+            detailQuery.data.data.is_tpo_posted &&
             detailQuery.data.data.accept_portal_applications ? (
               <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-2.5 dark:border-cyan-400/30 dark:bg-cyan-500/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1508,6 +1551,19 @@ function LiveJobsWorkspace() {
                     ) : (
                       <>
                         <div>
+                          <Label htmlFor="campus-contact-phone">
+                            Mobile Number (included in TPO hiring sheet — optional if saved in profile)
+                          </Label>
+                          <Input
+                            id="campus-contact-phone"
+                            type="tel"
+                            value={campusContactPhone}
+                            onChange={(e) => setCampusContactPhone(e.target.value)}
+                            placeholder="+91 98765 43210"
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
                           <Label htmlFor="campus-cover-note">Short Note to TPO / Recruiter (optional)</Label>
                           <Input
                             id="campus-cover-note"
@@ -1532,6 +1588,7 @@ function LiveJobsWorkspace() {
                             campusApplyMutation.mutate({
                               jobId: detailQuery.data!.data.id,
                               coverNote: campusCoverNote,
+                              contactPhone: campusContactPhone,
                             })
                           }
                         >
@@ -1546,82 +1603,84 @@ function LiveJobsWorkspace() {
               </div>
             ) : null}
 
-            <div className="rounded-xl border border-border p-3.5 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-foreground">Track Application</h4>
-                <span className="text-[11px] text-muted-foreground">Self-reported status</span>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="modal-app-status">Application status</Label>
-                  <Select
-                    id="modal-app-status"
-                    value={trackerStatus}
-                    onChange={(e) => setTrackerStatus(e.target.value as ApplicationStatus)}
-                    className="mt-1"
-                  >
-                    {APP_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
+            {isStudent ? (
+              <div className="rounded-xl border border-border p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-semibold text-foreground">Track Application</h4>
+                  <span className="text-[11px] text-muted-foreground">Self-reported status</span>
                 </div>
-                <div>
-                  <Label htmlFor="modal-app-notes">Notes (optional)</Label>
-                  <Input
-                    id="modal-app-notes"
-                    value={trackerNotes}
-                    onChange={(e) => setTrackerNotes(e.target.value)}
-                    placeholder="Referral, deadline, prep focus..."
-                    className="mt-1"
-                  />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="modal-app-status">Application status</Label>
+                    <Select
+                      id="modal-app-status"
+                      value={trackerStatus}
+                      onChange={(e) => setTrackerStatus(e.target.value as ApplicationStatus)}
+                      className="mt-1"
+                    >
+                      {APP_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="modal-app-notes">Notes (optional)</Label>
+                    <Input
+                      id="modal-app-notes"
+                      value={trackerNotes}
+                      onChange={(e) => setTrackerNotes(e.target.value)}
+                      placeholder="Referral, deadline, prep focus..."
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+
+                {upsertAppMutation.isSuccess ? (
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    Application status saved to PostgreSQL.
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {detailQuery.data.data.apply_url ? (
+                    <a
+                      href={detailQuery.data.data.apply_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => externalClickMutation.mutate(detailQuery.data!.data.id)}
+                    >
+                      <Button type="button" variant="outline">
+                        Open Original Posting
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      Managed exclusively via PathPilot Campus Portal
+                    </span>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="accent"
+                    disabled={upsertAppMutation.isPending}
+                    onClick={() =>
+                      upsertAppMutation.mutate({
+                        job_id: detailQuery.data!.data.id,
+                        status: trackerStatus,
+                        notes: trackerNotes.trim() || undefined,
+                      })
+                    }
+                  >
+                    {upsertAppMutation.isPending ? "Saving..." : "Save Application Status"}
+                  </Button>
                 </div>
               </div>
-
-              {upsertAppMutation.isSuccess ? (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  Application status saved to PostgreSQL.
-                </p>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                {detailQuery.data.data.apply_url ? (
-                  <a
-                    href={detailQuery.data.data.apply_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => externalClickMutation.mutate(detailQuery.data!.data.id)}
-                  >
-                    <Button type="button" variant="outline">
-                      Open Original Posting
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </a>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Managed exclusively via PathPilot Campus Portal
-                  </span>
-                )}
-
-                <Button
-                  type="button"
-                  variant="accent"
-                  disabled={upsertAppMutation.isPending}
-                  onClick={() =>
-                    upsertAppMutation.mutate({
-                      job_id: detailQuery.data!.data.id,
-                      status: trackerStatus,
-                      notes: trackerNotes.trim() || undefined,
-                    })
-                  }
-                >
-                  {upsertAppMutation.isPending ? "Saving..." : "Save Application Status"}
-                </Button>
-              </div>
-            </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>
@@ -1634,7 +1693,7 @@ export function JobsPage() {
 
   if (isInitializing) {
     return (
-      <AppShell title="Job Discovery" mode="student">
+      <AppShell title="Job Discovery" mode={resolveWorkspaceMode(user?.role)}>
         <LoadingState rows={4} />
       </AppShell>
     );

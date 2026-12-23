@@ -230,6 +230,7 @@ class JobAlertListResponse(BaseModel):
 class CampusApplyRequest(BaseModel):
     cover_note: str | None = Field(default=None, max_length=1000)
     resume_analysis_id: uuid.UUID | None = None
+    contact_phone: str | None = Field(default=None, max_length=32)
 
 
 class CampusApplicationRead(BaseModel):

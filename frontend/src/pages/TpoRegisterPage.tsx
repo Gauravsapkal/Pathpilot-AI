@@ -81,7 +81,7 @@ export function TpoRegisterPage() {
         >
           <Card className="shadow-elevated">
             <CardHeader>
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
               <CardTitle className="font-display text-2xl font-bold">
@@ -120,7 +120,7 @@ export function TpoRegisterPage() {
       >
         <Card className="shadow-elevated">
           <CardHeader>
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-cyan-300">
               <Building2 className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle className="font-display text-2xl font-bold">
@@ -136,9 +136,9 @@ export function TpoRegisterPage() {
             {serverError ? (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
                 <span>{serverError}</span>
               </div>
             ) : null}

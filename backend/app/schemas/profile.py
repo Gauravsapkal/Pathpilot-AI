@@ -48,6 +48,7 @@ class CareerPreferences(BaseModel):
     cgpa: float | None = Field(default=None, ge=0.0, le=10.0)
     percentage: float | None = Field(default=None, ge=0.0, le=100.0)
     active_backlogs: int | None = Field(default=None, ge=0, le=30)
+    contact_phone: str | None = Field(default=None, max_length=32)
 
 
 class StudentProfileUpdate(BaseModel):
@@ -127,6 +128,7 @@ class ResumeAutofillApplyRequest(BaseModel):
     branch: str | None = Field(default=None, max_length=120)
     graduation_year: int | None = Field(default=None, ge=2000, le=2040)
     location: str | None = Field(default=None, max_length=150)
+    contact_phone: str | None = Field(default=None, max_length=32)
     skills: list[SkillItemInput] = Field(default_factory=list, max_length=40)
     interests: list[str] = Field(default_factory=list, max_length=20)
     projects: list[ProjectEntry] = Field(default_factory=list, max_length=15)

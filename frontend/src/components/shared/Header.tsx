@@ -28,6 +28,10 @@ export function Header({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = searchValue.trim();
+    if (mode === "tpo") {
+      navigate(trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs");
+      return;
+    }
     if (!trimmed) {
       navigate("/careers");
       return;
@@ -36,8 +40,8 @@ export function Header({
   };
 
   return (
-    <header className="glass-nav sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/70 px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="glass-nav sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 min-[360px]:px-4 sm:h-16 sm:gap-3 sm:px-6">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
         <Button
           type="button"
           variant="ghost"
@@ -68,7 +72,7 @@ export function Header({
           </Button>
         ) : null}
 
-        <h1 className="truncate font-display text-lg font-bold text-foreground sm:text-xl">
+        <h1 className="truncate font-display text-base font-bold text-foreground min-[360px]:text-lg sm:text-xl">
           {title}
         </h1>
       </div>
@@ -77,12 +81,16 @@ export function Header({
         <SearchBar
           value={searchValue}
           onChange={setSearchValue}
-          placeholder="Jump to career (e.g., Data Analyst)..."
-          ariaLabel="Search careers"
+          placeholder={
+            mode === "tpo"
+              ? "Search published drives or jobs..."
+              : "Jump to career (e.g., Data Analyst)..."
+          }
+          ariaLabel={mode === "tpo" ? "Search jobs" : "Search careers"}
         />
       </form>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <ThemeToggle />
         <NotificationMenu />
         <ProfileMenu mode={mode} />

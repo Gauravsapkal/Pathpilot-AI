@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
@@ -310,6 +311,7 @@ def list_tpo_opportunity_applicants(
 )
 def export_tpo_opportunity_applicants(
     opportunity_id: uuid.UUID,
+    format: Literal["xlsx", "csv"] = Query(default="xlsx"),
     status_filter: str | None = Query(default=None, alias="status", max_length=30),
     branch: str | None = Query(default=None, max_length=120),
     min_cgpa: float | None = Query(default=None, ge=0.0, le=10.0),
@@ -318,8 +320,24 @@ def export_tpo_opportunity_applicants(
     tpo_profile: TPOProfile = Depends(get_current_tpo_profile),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Export filtered campus applicants as a formula-safe CSV file."""
-    csv_body, filename = campus_placement_service.export_tpo_applicants_csv(
+    """Export filtered campus applicants as Excel (.xlsx) or formula-safe CSV."""
+    if format == "csv":
+        csv_body, filename = campus_placement_service.export_tpo_applicants_csv(
+            db,
+            tpo_profile,
+            opportunity_id,
+            status_filter=status_filter,
+            branch=branch,
+            min_cgpa=min_cgpa,
+            skill=skill,
+            q=q,
+        )
+        return Response(
+            content=csv_body,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    xlsx_bytes, filename = campus_placement_service.export_tpo_applicants_xlsx(
         db,
         tpo_profile,
         opportunity_id,
@@ -330,8 +348,8 @@ def export_tpo_opportunity_applicants(
         q=q,
     )
     return Response(
-        content=csv_body,
-        media_type="text/csv; charset=utf-8",
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

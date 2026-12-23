@@ -104,9 +104,9 @@ export function RegisterPage() {
             {serverError ? (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
                 <span>{serverError}</span>
               </div>
             ) : null}
@@ -114,13 +114,13 @@ export function RegisterPage() {
             {registeredEmail ? (
               <div
                 role="status"
-                className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"
+                className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-100"
               >
                 <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" />
                   <div>
                     <p className="font-semibold">Account created! Verify your email to continue.</p>
-                    <p className="mt-1 text-emerald-900">
+                    <p className="mt-1 text-emerald-900 dark:text-emerald-200">
                       A verification link has been dispatched to <strong>{registeredEmail}</strong>{" "}
                       (check backend console logs in local dev mode).
                     </p>

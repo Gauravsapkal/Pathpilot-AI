@@ -1,3 +1,5 @@
+import io
+import zipfile
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -7,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import hash_password, seal_secret_token, unseal_secret_token
+from app.models.ai import ResumeAnalysis
 from app.models.auth import User
 from app.models.notification import StudentNotification
 from app.models.profile import Skill
@@ -165,11 +168,14 @@ def test_h1_h2_h3_campus_apply_roster_export_rounds_and_announcements(
     )
     assert bad_apply.status_code == 422
 
-    # Eligible student applies directly with PathPilot profile
+    # Eligible student applies directly with PathPilot profile + contact phone
     apply_resp = client.post(
         f"/api/v1/jobs/{opp_id}/campus-apply",
         headers=stu_headers,
-        json={"cover_note": "Built 2 FastAPI microservices."},
+        json={
+            "cover_note": "Built 2 FastAPI microservices.",
+            "contact_phone": "+91 9876543210",
+        },
     )
     assert apply_resp.status_code == 201, apply_resp.text
     app_id = apply_resp.json()["data"]["id"]
@@ -187,7 +193,7 @@ def test_h1_h2_h3_campus_apply_roster_export_rounds_and_announcements(
     assert detail.json()["data"]["campus_application_status"] == "applied"
     assert len(detail.json()["data"]["placement_rounds"]) == 1
 
-    # TPO views applicant roster (H2), filters by min_cgpa, exports formula-safe CSV
+    # TPO views applicant roster (H2), filters by min_cgpa, exports Excel (.xlsx) & formula-safe CSV
     roster = client.get(
         f"/api/v1/tpo/opportunities/{opp_id}/applicants?min_cgpa=8.0",
         headers=tpo_headers,
@@ -195,15 +201,46 @@ def test_h1_h2_h3_campus_apply_roster_export_rounds_and_announcements(
     assert roster.status_code == 200
     assert len(roster.json()["data"]) == 1
     assert roster.json()["data"][0]["email"] == "student_h1@college.edu"
+    assert roster.json()["data"][0]["contact_phone"] == "+91 9876543210"
+
+    xlsx_resp = client.get(
+        f"/api/v1/tpo/opportunities/{opp_id}/applicants/export",
+        headers=tpo_headers,
+    )
+    assert xlsx_resp.status_code == 200
+    assert (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        in xlsx_resp.headers["content-type"]
+    )
+    assert xlsx_resp.headers["content-disposition"].endswith('.xlsx"')
+    with zipfile.ZipFile(io.BytesIO(xlsx_resp.content)) as zf:
+        names = set(zf.namelist())
+        expected_entries = {
+            "[Content_Types].xml",
+            "xl/workbook.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+        }
+        assert expected_entries.issubset(names)
+        sheet1_xml = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert "Mobile No." in sheet1_xml
+        assert "=Aarav Kulkarni" in sheet1_xml
+        assert "student_h1@college.edu" in sheet1_xml
+        assert "+91 9876543210" in sheet1_xml
+        sheet2_xml = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
+        assert "Campus SDE Drive" in sheet2_xml
+        assert "CloudScale Labs" in sheet2_xml
 
     csv_resp = client.get(
-        f"/api/v1/tpo/opportunities/{opp_id}/applicants/export",
+        f"/api/v1/tpo/opportunities/{opp_id}/applicants/export?format=csv",
         headers=tpo_headers,
     )
     assert csv_resp.status_code == 200
     assert "text/csv" in csv_resp.headers["content-type"]
-    # Leading '=' should be formula-sanitized with leading quote
+    assert "Mobile No." in csv_resp.text
+    # Leading '=' and '+' should be formula-sanitized with leading quote in CSV
     assert "'=Aarav Kulkarni" in csv_resp.text
+    assert "'+91 9876543210" in csv_resp.text
 
     # TPO advances applicant stage -> triggers StudentNotification
     stage_resp = client.patch(
@@ -230,6 +267,85 @@ def test_h1_h2_h3_campus_apply_roster_export_rounds_and_announcements(
 
     notifs = list(db_session.scalars(select(StudentNotification)).all())
     assert len(notifs) >= 2
+
+
+def test_tpo_applicant_phone_fallback_from_resume_analysis(
+    client: TestClient, db_session: Session
+) -> None:
+    _create_approved_tpo(db_session, "tpo_phone@college.edu")
+    student = _create_verified_student(db_session, "student_phone@college.edu")
+
+    tpo_headers = _login_headers(client, "tpo_phone@college.edu", "TpoPass123!", tpo=True)
+    stu_headers = _login_headers(client, "student_phone@college.edu", "StudentPass123!")
+
+    # Student profile has no manual contact_phone yet, but uploaded resume extracted a phone number
+    prof_resp = client.put(
+        "/api/v1/profiles/me",
+        headers=stu_headers,
+        json={
+            "full_name": "Riya Deshmukh",
+            "education_level": "undergraduate",
+            "institution": "PICT Pune",
+            "branch": "IT",
+            "graduation_year": 2026,
+            "skills": [],
+            "interests": [],
+            "projects": [],
+            "experience": [],
+            "career_preferences": {"cgpa": 8.4, "active_backlogs": 0},
+        },
+    )
+    assert prof_resp.status_code == 200, prof_resp.text
+
+    db_session.add(
+        ResumeAnalysis(
+            user_id=student.id,
+            file_name="riya_cv.pdf",
+            extracted_skills=["Python"],
+            missing_keywords=[],
+            autofill_data={"phone": "+91 9123456789"},
+        )
+    )
+    db_session.commit()
+
+    opp_resp = client.post(
+        "/api/v1/tpo/opportunities",
+        headers=tpo_headers,
+        json={
+            "title": "Graduate Trainee",
+            "company": "Acme Corp",
+            "opportunity_type": "graduate_trainee",
+            "location": "Pune",
+            "remote_type": "hybrid",
+            "description": "Backend engineering role for fresh graduates.",
+            "accept_portal_applications": True,
+            "publish_immediately": True,
+            "deadline_at": (datetime.now(UTC) + timedelta(days=5)).isoformat(),
+        },
+    )
+    assert opp_resp.status_code == 201, opp_resp.text
+    opp_id = opp_resp.json()["data"]["id"]
+
+    apply_resp = client.post(
+        f"/api/v1/jobs/{opp_id}/campus-apply",
+        headers=stu_headers,
+        json={"cover_note": "Interested in backend systems."},
+    )
+    assert apply_resp.status_code == 201
+
+    roster = client.get(f"/api/v1/tpo/opportunities/{opp_id}/applicants", headers=tpo_headers)
+    assert roster.status_code == 200
+    assert roster.json()["data"][0]["contact_phone"] == "+91 9123456789"
+
+    xlsx_resp = client.get(
+        f"/api/v1/tpo/opportunities/{opp_id}/applicants/export?format=xlsx",
+        headers=tpo_headers,
+    )
+    assert xlsx_resp.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(xlsx_resp.content)) as zf:
+        sheet1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert "Riya Deshmukh" in sheet1
+        assert "+91 9123456789" in sheet1
 
 
 def test_h4_h5_public_portfolio_and_skill_verification_quiz(

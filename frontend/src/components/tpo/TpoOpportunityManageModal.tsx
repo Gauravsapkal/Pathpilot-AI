@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   Megaphone,
+  Phone,
   Plus,
   Trash2,
   Users,
@@ -42,6 +44,7 @@ export interface TPOApplicantItem {
   user_id: string;
   full_name: string;
   email: string;
+  contact_phone?: string | null;
   institution: string | null;
   branch: string | null;
   graduation_year: number | null;
@@ -101,6 +104,7 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
   const [bulkStatus, setBulkStatus] = useState<Exclude<CampusAppStatus, "withdrawn">>("shortlisted");
   const [bulkNotes, setBulkNotes] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<"xlsx" | "csv" | null>(null);
 
   // Rounds form
   const [roundNumber, setRoundNumber] = useState("1");
@@ -248,10 +252,12 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
     },
   });
 
-  const handleExportCsv = async () => {
+  const handleExportRoster = async (format: "xlsx" | "csv") => {
     setExportError(null);
+    setExportingFormat(format);
     try {
       const params = new URLSearchParams();
+      params.set("format", format);
       if (statusFilter) params.set("status", statusFilter);
       if (branchFilter.trim()) params.set("branch", branchFilter.trim());
       if (minCgpa.trim()) params.set("min_cgpa", minCgpa.trim());
@@ -259,22 +265,35 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
 
       const resp = await fetchWithAuth(
         `/tpo/opportunities/${oppId}/applicants/export?${params.toString()}`,
-        { accept: "text/csv" }
+        {
+          accept:
+            format === "csv"
+              ? "text/csv"
+              : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
       );
       if (!resp.ok) {
         throw new Error(`Export failed (HTTP ${resp.status})`);
       }
       const blob = await resp.blob();
+      const disposition = resp.headers.get("content-disposition") || "";
+      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
+      const fallbackName = `applicants_${oppId.slice(0, 8)}.${format}`;
+      const downloadName = filenameMatch?.[1] || fallbackName;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `applicants_${oppId.slice(0, 8)}.csv`;
+      link.download = downloadName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Could not export CSV.");
+      setExportError(
+        err instanceof Error ? err.message : `Could not export ${format.toUpperCase()} file.`
+      );
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -309,7 +328,7 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
             <div className="grid gap-2 sm:grid-cols-5">
               <Input
                 aria-label="Search applicants"
-                placeholder="Search name, email, skill..."
+                placeholder="Search name, email, mobile no., skill..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 className="sm:col-span-2"
@@ -392,15 +411,28 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
                   Update Selected
                 </Button>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void handleExportCsv()}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export CSV
-              </Button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="accent"
+                  disabled={exportingFormat !== null}
+                  onClick={() => void handleExportRoster("xlsx")}
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                  {exportingFormat === "xlsx" ? "Generating Excel..." : "Export Excel (.xlsx)"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={exportingFormat !== null}
+                  onClick={() => void handleExportRoster("csv")}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {exportingFormat === "csv" ? "Exporting..." : "CSV"}
+                </Button>
+              </div>
             </div>
 
             {exportError ? (
@@ -454,6 +486,14 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
                               {app.full_name}
                             </span>
                             <span className="text-muted-foreground">{app.email}</span>
+                            {app.contact_phone ? (
+                              <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+                                <Phone className="h-3 w-3 text-cyan-600 dark:text-cyan-400" aria-hidden="true" />
+                                {app.contact_phone}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">No mobile no.</span>
+                            )}
                             {app.verified_skills_count > 0 ? (
                               <Badge variant="success" className="gap-1 text-[10px]">
                                 <Award className="h-3 w-3" aria-hidden="true" />
@@ -709,12 +749,12 @@ export function TpoOpportunityManageModal({ opportunity, isApproved, onClose }: 
             className="space-y-3"
           >
             {annFeedback ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
                 {annFeedback}
               </div>
             ) : null}
             {announceMutation.isError ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
                 {announceMutation.error instanceof ApiError
                   ? announceMutation.error.message
                   : "Could not send announcement."}

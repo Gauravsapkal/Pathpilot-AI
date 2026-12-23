@@ -70,7 +70,7 @@ export function PortfolioPage() {
 
       <main
         id="main-content"
-        className="animate-fade-in-up mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-10 sm:px-6"
+        className="animate-fade-in-up mx-auto w-full max-w-5xl flex-1 space-y-6 px-3 py-6 min-[360px]:px-4 sm:px-6 sm:py-10"
       >
         {portfolioQuery.isPending ? (
           <LoadingState rows={4} />
@@ -105,13 +105,13 @@ export function PortfolioPage() {
                     </Badge>
                   ) : null}
                 </div>
-                <CardTitle className="font-display text-3xl font-extrabold text-foreground">
+                <CardTitle className="font-display text-2xl font-extrabold text-foreground sm:text-3xl">
                   {data.full_name}
                 </CardTitle>
                 <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                   {data.institution ? (
                     <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                      <GraduationCap className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                      <GraduationCap className="h-4 w-4 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
                       {data.institution}
                     </span>
                   ) : null}
@@ -165,19 +165,21 @@ export function PortfolioPage() {
                   {data.skills.map((skill) => (
                     <Card key={skill.slug}>
                       <CardContent className="flex items-center justify-between gap-2 py-3.5">
-                        <div>
-                          <p className="font-semibold text-foreground">{skill.name}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-foreground">{skill.name}</p>
                           <p className="text-xs capitalize text-muted-foreground">
                             {skill.proficiency}
                           </p>
                         </div>
                         {skill.is_verified ? (
-                          <Badge variant="success" className="gap-1">
+                          <Badge variant="success" className="shrink-0 gap-1 whitespace-nowrap">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             Verified
                           </Badge>
                         ) : (
-                          <Badge variant="outline">Self-Declared</Badge>
+                          <Badge variant="outline" className="shrink-0 whitespace-nowrap">
+                            Self-Declared
+                          </Badge>
                         )}
                       </CardContent>
                     </Card>

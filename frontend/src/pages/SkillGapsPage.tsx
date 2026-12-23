@@ -149,7 +149,7 @@ export function SkillGapsPage() {
             })}
           </div>
           {limitNotice ? (
-            <p className="text-xs font-medium text-amber-800">{limitNotice}</p>
+            <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{limitNotice}</p>
           ) : null}
         </CardContent>
       </Card>
@@ -174,8 +174,8 @@ export function SkillGapsPage() {
       ) : (
         <>
           {analysis.shared_missing_skills.length > 0 && analysis.careers.length > 1 ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950">
-              <Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-950 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-100">
+              <Sparkles className="h-4 w-4 shrink-0 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
               <span className="font-semibold">High-Leverage Shared Missing Skills:</span>
               {analysis.shared_missing_skills.map((skill) => (
                 <Badge key={skill} variant="default">
@@ -217,34 +217,17 @@ export function SkillGapsPage() {
                 </CardHeader>
 
                 <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Skill</TableHead>
-                        <TableHead>Requirement</TableHead>
-                        <TableHead>Your Level</TableHead>
-                        <TableHead>Target</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Priority</TableHead>
-                        <TableHead className="text-right">Verification</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {career.all_items.map((item) => {
-                        const quizInfo = quizStatusBySlug.get(item.skill_slug);
-                        return (
-                          <TableRow key={item.skill_slug}>
-                            <TableCell className="font-medium">{item.skill_name}</TableCell>
-                            <TableCell className="capitalize text-muted-foreground">
-                              {item.requirement_type}
-                            </TableCell>
-                            <TableCell className="capitalize">
-                              {item.student_proficiency ?? "None"}
-                            </TableCell>
-                            <TableCell className="capitalize">
-                              {item.recommended_proficiency}
-                            </TableCell>
-                            <TableCell>
+                  <div className="space-y-3 md:hidden">
+                    {career.all_items.map((item) => {
+                      const quizInfo = quizStatusBySlug.get(item.skill_slug);
+                      return (
+                        <div
+                          key={item.skill_slug}
+                          className="rounded-xl border border-border/80 bg-card/70 p-3.5 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <p className="font-semibold text-foreground">{item.skill_name}</p>
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {item.status === "matched" ? (
                                 <Badge variant="success">
                                   <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -258,8 +241,6 @@ export function SkillGapsPage() {
                                   Missing
                                 </Badge>
                               )}
-                            </TableCell>
-                            <TableCell>
                               <Badge
                                 variant={
                                   item.priority === "high"
@@ -272,29 +253,133 @@ export function SkillGapsPage() {
                               >
                                 {item.priority}
                               </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {quizInfo?.is_verified ? (
-                                <Badge variant="success" className="gap-1">
-                                  <Award className="h-3 w-3" aria-hidden="true" />
-                                  Verified
-                                </Badge>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setQuizSkillSlug(item.skill_slug)}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 px-2.5 py-2 text-[11px]">
+                            <div>
+                              <span className="block text-muted-foreground">Type</span>
+                              <span className="font-medium capitalize text-foreground">
+                                {item.requirement_type}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-muted-foreground">Yours</span>
+                              <span className="font-medium capitalize text-foreground">
+                                {item.student_proficiency ?? "None"}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block text-muted-foreground">Target</span>
+                              <span className="font-medium capitalize text-foreground">
+                                {item.recommended_proficiency}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="pt-0.5">
+                            {quizInfo?.is_verified ? (
+                              <Badge variant="success" className="gap-1">
+                                <Award className="h-3 w-3" aria-hidden="true" />
+                                Verified Skill
+                              </Badge>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="w-full"
+                                onClick={() => setQuizSkillSlug(item.skill_slug)}
+                              >
+                                Verify Skill
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Skill</TableHead>
+                          <TableHead>Requirement</TableHead>
+                          <TableHead>Your Level</TableHead>
+                          <TableHead>Target</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Priority</TableHead>
+                          <TableHead className="text-right">Verification</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {career.all_items.map((item) => {
+                          const quizInfo = quizStatusBySlug.get(item.skill_slug);
+                          return (
+                            <TableRow key={item.skill_slug}>
+                              <TableCell className="font-medium">{item.skill_name}</TableCell>
+                              <TableCell className="capitalize text-muted-foreground">
+                                {item.requirement_type}
+                              </TableCell>
+                              <TableCell className="capitalize">
+                                {item.student_proficiency ?? "None"}
+                              </TableCell>
+                              <TableCell className="capitalize">
+                                {item.recommended_proficiency}
+                              </TableCell>
+                              <TableCell>
+                                {item.status === "matched" ? (
+                                  <Badge variant="success">
+                                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                    Matched
+                                  </Badge>
+                                ) : item.status === "developing" ? (
+                                  <Badge variant="warning">Developing</Badge>
+                                ) : (
+                                  <Badge variant="danger">
+                                    <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                                    Missing
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    item.priority === "high"
+                                      ? "danger"
+                                      : item.priority === "medium"
+                                        ? "warning"
+                                        : "secondary"
+                                  }
+                                  className="capitalize"
                                 >
-                                  Verify Skill
-                                </Button>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
+                                  {item.priority}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {quizInfo?.is_verified ? (
+                                  <Badge variant="success" className="gap-1">
+                                    <Award className="h-3 w-3" aria-hidden="true" />
+                                    Verified
+                                  </Badge>
+                                ) : (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setQuizSkillSlug(item.skill_slug)}
+                                  >
+                                    Verify Skill
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
             ))}

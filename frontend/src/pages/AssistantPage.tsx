@@ -289,7 +289,7 @@ export function AssistantPage() {
 
   return (
     <AppShell title="AI Career Assistant" mode="student">
-      <div className="flex flex-col gap-3 lg:h-[calc(100vh-8.25rem)] lg:min-h-[560px]">
+      <div className="flex min-h-[calc(100dvh-6.5rem)] flex-col gap-3 lg:h-[calc(100dvh-8.25rem)] lg:min-h-[560px]">
         {/* Compact Status & Privacy Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/75 px-4 py-2.5 text-sm backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -348,7 +348,7 @@ export function AssistantPage() {
           <aside
             className={cn(
               "glass-surface flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border/70 lg:col-span-4 xl:col-span-3",
-              showMobileThreads ? "flex max-h-96 lg:max-h-none" : "hidden lg:flex"
+              showMobileThreads ? "flex max-h-72 lg:max-h-none" : "hidden lg:flex"
             )}
           >
             <div className="space-y-2.5 border-b border-border/70 p-3.5">
@@ -548,7 +548,7 @@ export function AssistantPage() {
           </aside>
 
           {/* Right ChatGPT / Gemini Conversation Stage */}
-          <section className="glass-surface flex min-h-[520px] flex-col overflow-hidden rounded-2xl border border-border/70 lg:col-span-8 lg:min-h-0 xl:col-span-9">
+          <section className="glass-surface flex min-h-[340px] flex-col overflow-hidden rounded-2xl border border-border/70 sm:min-h-[460px] lg:col-span-8 lg:min-h-0 xl:col-span-9">
             {/* Chat Thread Header */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card/40 px-4 py-3 sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5">

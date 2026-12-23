@@ -14,6 +14,7 @@ import { JobsPage } from "@/pages/JobsPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { OAuthCallbackPage } from "@/pages/OAuthCallbackPage";
+import { OAuthMobileHandoffPage } from "@/pages/OAuthMobileHandoffPage";
 import { PortfolioPage } from "@/pages/PortfolioPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
@@ -54,6 +55,7 @@ export function App() {
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/auth/oauth/callback" element={<OAuthCallbackPage />} />
+            <Route path="/auth/oauth/mobile-handoff" element={<OAuthMobileHandoffPage />} />
             <Route path="/careers" element={<CareersPage />} />
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/portfolio/:slug" element={<PortfolioPage />} />
@@ -63,7 +65,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <StudentDashboardPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <StudentDashboardPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -73,7 +77,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <ProfilePage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <ProfilePage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -83,7 +89,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <AssessmentPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <AssessmentPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -93,7 +101,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <SkillGapsPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <SkillGapsPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -103,7 +113,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <RoadmapPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <RoadmapPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -113,7 +125,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <AssistantPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <AssistantPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -123,7 +137,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <ResumePage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <ResumePage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -133,7 +149,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <ProjectsPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <ProjectsPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }
@@ -143,7 +161,9 @@ export function App() {
               element={
                 <RequireAuth>
                   <RequireVerified>
-                    <InterviewPrepPage />
+                    <RequireRole allowedRoles={["student", "admin", "super_admin"]}>
+                      <InterviewPrepPage />
+                    </RequireRole>
                   </RequireVerified>
                 </RequireAuth>
               }

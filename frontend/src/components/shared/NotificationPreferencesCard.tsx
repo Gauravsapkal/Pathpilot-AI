@@ -133,7 +133,7 @@ export function NotificationPreferencesCard() {
         </div>
 
         {saveMutation.isError ? (
-          <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900 dark:border dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
             {saveMutation.error instanceof ApiError
               ? saveMutation.error.message
               : "Could not save notification preferences."}
@@ -141,8 +141,8 @@ export function NotificationPreferencesCard() {
         ) : null}
 
         {savedOk ? (
-          <p className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+          <p className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
+            <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             Notification preferences saved.
           </p>
         ) : null}

@@ -18,11 +18,14 @@ import {
   UserCircle,
   X,
 } from "lucide-react";
+import * as React from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { useScrollLock } from "@/lib/scrollLock";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -81,13 +84,15 @@ const TPO_NAV_GROUPS: NavGroup[] = [
   {
     title: "Placement Cell",
     items: [
-      { label: "TPO Overview", to: "/tpo", icon: Building2 },
-      { label: "Jobs Board", to: "/jobs", icon: Briefcase },
+      { label: "TPO Overview", to: "/tpo", icon: LayoutDashboard },
+      { label: "Manage Drives", to: "/tpo?tab=opportunities", icon: FileText },
+      { label: "Institution Profile", to: "/tpo?tab=profile", icon: Building2 },
+      { label: "Live Job Board", to: "/jobs", icon: Briefcase },
     ],
   },
   {
     title: "Account",
-    items: [{ label: "Settings", to: "/settings", icon: Settings }],
+    items: [{ label: "Account & Settings", to: "/settings", icon: Settings }],
   },
 ];
 
@@ -185,7 +190,7 @@ export function Sidebar({
       {/* Scrollable grouped navigation list */}
       <nav
         aria-label="Workspace navigation"
-        className="sidebar-scroll flex-1 space-y-4 overflow-y-auto px-3 py-4"
+        className="sidebar-scroll flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain px-3 py-4"
       >
         {navGroups.map((group) => (
           <div key={group.title} className="space-y-1">
@@ -194,7 +199,14 @@ export function Sidebar({
             </p>
             {group.items.map((item) => {
               const Icon = item.icon;
-              const active = location.pathname === item.to;
+              const [itemPath, itemSearch] = item.to.split("?");
+              const activeTab = new URLSearchParams(location.search).get("tab");
+              const itemTab = itemSearch ? new URLSearchParams(itemSearch).get("tab") : null;
+              const active =
+                location.pathname === itemPath &&
+                (itemTab
+                  ? activeTab === itemTab
+                  : itemPath !== "/tpo" || !activeTab || activeTab === "all" || activeTab === "overview");
               return (
                 <Link
                   key={item.to}
@@ -257,8 +269,8 @@ export function Sidebar({
             </Button>
           ) : isTpo ? (
             <Button asChild variant="outline" size="sm" className="w-full">
-              <Link to="/tpo" onClick={onCloseMobile}>
-                TPO Placement Overview
+              <Link to="/tpo?tab=profile" onClick={onCloseMobile}>
+                Edit TPO Profile
               </Link>
             </Button>
           ) : (
@@ -272,6 +284,21 @@ export function Sidebar({
       </div>
     </div>
   );
+
+  useScrollLock(mobileOpen);
+
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseMobile();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen, onCloseMobile]);
 
   return (
     <>
@@ -289,19 +316,25 @@ export function Sidebar({
         <div className="h-full w-[264px]">{renderContent(false)}</div>
       </aside>
 
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile navigation"
-        >
-          <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onCloseMobile} />
-          <aside className="glass-nav relative z-10 h-full w-72 max-w-[85vw] border-r border-border/70 shadow-elevated">
-            {renderContent(true)}
-          </aside>
-        </div>
-      ) : null}
+      {mobileOpen && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-[90] flex touch-none overscroll-none lg:hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile navigation"
+            >
+              <div
+                className="fixed inset-0 touch-none bg-slate-950/55 backdrop-blur-sm"
+                onClick={onCloseMobile}
+              />
+              <aside className="glass-nav relative z-10 h-full w-72 max-w-[85vw] overscroll-contain border-r border-border/70 shadow-elevated">
+                {renderContent(true)}
+              </aside>
+            </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }

@@ -93,7 +93,7 @@ export function VerifyEmailPage() {
       >
         <Card className="shadow-elevated">
           <CardHeader>
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-cyan-300">
               <MailCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle className="font-display text-2xl font-bold">Verify your email</CardTitle>
@@ -106,10 +106,10 @@ export function VerifyEmailPage() {
             {statusMessage ? (
               <div
                 role="status"
-                className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950"
+                className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
               >
                 <div className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                   <span>{statusMessage}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -126,9 +126,9 @@ export function VerifyEmailPage() {
             {errorMessage ? (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700 dark:text-red-400" />
                 <span>{errorMessage}</span>
               </div>
             ) : null}

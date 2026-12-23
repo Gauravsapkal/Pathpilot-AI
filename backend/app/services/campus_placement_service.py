@@ -34,6 +34,7 @@ from app.services.tpo_opportunity_service import (
     _get_owned_opportunity,
     expire_overdue_tpo_opportunities,
 )
+from app.services.xlsx_builder import build_xlsx_bytes
 
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -70,10 +71,50 @@ def _extract_academic_metrics(profile: StudentProfile | None) -> tuple[float | N
     return cgpa, backlogs
 
 
+def _clean_phone(value: Any) -> str | None:
+    if value is None:
+        return None
+    cleaned = " ".join(str(value).strip().split())
+    return cleaned[:32] if cleaned else None
+
+
+def _extract_contact_phone(profile: StudentProfile | None) -> str | None:
+    if profile is None or not isinstance(profile.career_preferences, dict):
+        return None
+    return _clean_phone(profile.career_preferences.get("contact_phone"))
+
+
+def _latest_resume_phones_by_user(
+    db: Session,
+    user_ids: list[uuid.UUID],
+) -> dict[uuid.UUID, str]:
+    if not user_ids:
+        return {}
+    rows = db.scalars(
+        select(ResumeAnalysis)
+        .where(ResumeAnalysis.user_id.in_(user_ids))
+        .order_by(ResumeAnalysis.created_at.desc())
+    ).all()
+    phones: dict[uuid.UUID, str] = {}
+    for row in rows:
+        if row.user_id in phones:
+            continue
+        payload = row.autofill_data
+        if isinstance(payload, dict):
+            phone = _clean_phone(payload.get("phone"))
+            if phone:
+                phones[row.user_id] = phone
+    return phones
+
+
 def _build_profile_snapshot(
-    user: User, profile: StudentProfile | None
+    user: User,
+    profile: StudentProfile | None,
+    *,
+    contact_phone: str | None = None,
 ) -> dict[str, Any]:
     cgpa, backlogs = _extract_academic_metrics(profile)
+    resolved_phone = _clean_phone(contact_phone) or _extract_contact_phone(profile)
     skills: list[dict[str, Any]] = []
     if profile is not None:
         for entry in profile.skills:
@@ -88,6 +129,7 @@ def _build_profile_snapshot(
     return {
         "full_name": profile.full_name if profile else user.email.split("@")[0],
         "email": user.email,
+        "contact_phone": resolved_phone,
         "institution": profile.institution if profile else None,
         "branch": profile.branch if profile else None,
         "graduation_year": profile.graduation_year if profile else None,
@@ -196,7 +238,19 @@ def submit_campus_application(
             detail="You have already applied to this campus opportunity",
         )
 
-    snapshot = _build_profile_snapshot(user, profile)
+    resolved_phone = (
+        _clean_phone(payload.contact_phone)
+        or _extract_contact_phone(profile)
+        or _latest_resume_phones_by_user(db, [user.id]).get(user.id)
+    )
+    if profile is not None and resolved_phone and (
+        _clean_phone(payload.contact_phone) or not _extract_contact_phone(profile)
+    ):
+        prefs = dict(profile.career_preferences or {})
+        prefs["contact_phone"] = resolved_phone
+        profile.career_preferences = prefs
+
+    snapshot = _build_profile_snapshot(user, profile, contact_phone=resolved_phone)
     clean_note = payload.cover_note.strip() if payload.cover_note else None
     now = datetime.now(UTC)
     if existing is not None:
@@ -284,6 +338,8 @@ def withdraw_campus_application(
 def _to_tpo_applicant_item(
     app: CampusApplication,
     profile: StudentProfile | None,
+    *,
+    resume_phone_fallback: str | None = None,
 ) -> TPOApplicantItem:
     snap = dict(app.profile_snapshot or {})
     snap_skills = snap.get("skills") or []
@@ -320,12 +376,19 @@ def _to_tpo_applicant_item(
                 if item.get("is_verified"):
                     verified_count += 1
 
+    contact_phone = (
+        _extract_contact_phone(profile)
+        or _clean_phone(snap.get("contact_phone"))
+        or _clean_phone(resume_phone_fallback)
+    )
+
     return TPOApplicantItem(
         id=app.id,
         job_id=app.job_id,
         user_id=app.user_id,
         full_name=full_name,
         email=app.user.email,
+        contact_phone=contact_phone,
         institution=institution,
         branch=branch,
         graduation_year=grad_year,
@@ -378,6 +441,7 @@ def list_tpo_applicants(
         ).all()
     )
     profile_by_uid = {p.user_id: p for p in profiles}
+    resume_phone_by_uid = _latest_resume_phones_by_user(db, user_ids)
 
     items: list[TPOApplicantItem] = []
     status_needle = (
@@ -388,7 +452,11 @@ def list_tpo_applicants(
     q_needle = q.strip().lower() if q and q.strip() else None
 
     for app in apps:
-        item = _to_tpo_applicant_item(app, profile_by_uid.get(app.user_id))
+        item = _to_tpo_applicant_item(
+            app,
+            profile_by_uid.get(app.user_id),
+            resume_phone_fallback=resume_phone_by_uid.get(app.user_id),
+        )
         if status_needle and item.status.lower() != status_needle:
             continue
         if branch_needle and (not item.branch or branch_needle not in item.branch.lower()):
@@ -399,8 +467,8 @@ def list_tpo_applicants(
             continue
         if q_needle:
             haystack = (
-                f"{item.full_name} {item.email} {item.branch or ''} "
-                f"{item.institution or ''} {' '.join(item.skills)}"
+                f"{item.full_name} {item.email} {item.contact_phone or ''} "
+                f"{item.branch or ''} {item.institution or ''} {' '.join(item.skills)}"
             ).lower()
             if q_needle not in haystack:
                 continue
@@ -414,6 +482,17 @@ def list_tpo_applicants(
         items.sort(key=lambda x: _ensure_utc(x.applied_at), reverse=True)
 
     return items
+
+
+def _safe_export_slug(job: Job) -> str:
+    company_slug = "".join(
+        ch if ch.isalnum() else "_" for ch in job.company.lower()
+    )[:24].strip("_")
+    title_slug = "".join(
+        ch if ch.isalnum() else "_" for ch in job.title.lower()
+    )[:32].strip("_")
+    parts = [part for part in (company_slug, title_slug) if part]
+    return "_".join(parts) or "drive"
 
 
 def export_tpo_applicants_csv(
@@ -445,6 +524,7 @@ def export_tpo_applicants_csv(
         [
             "Full Name",
             "Email",
+            "Mobile No.",
             "Institution",
             "Branch",
             "Education",
@@ -463,6 +543,7 @@ def export_tpo_applicants_csv(
             [
                 _safe_csv_cell(row.full_name),
                 _safe_csv_cell(row.email),
+                _safe_csv_cell(row.contact_phone or ""),
                 _safe_csv_cell(row.institution or ""),
                 _safe_csv_cell(row.branch or ""),
                 _safe_csv_cell(row.education_level or ""),
@@ -476,9 +557,100 @@ def export_tpo_applicants_csv(
                 _safe_csv_cell(_ensure_utc(row.applied_at).isoformat()),
             ]
         )
-    safe_slug = "".join(ch if ch.isalnum() else "_" for ch in job.title.lower())[:40].strip("_")
-    filename = f"applicants_{safe_slug or 'drive'}.csv"
+    filename = f"applicants_{_safe_export_slug(job)}.csv"
     return buf.getvalue(), filename
+
+
+def export_tpo_applicants_xlsx(
+    db: Session,
+    tpo: TPOProfile,
+    opportunity_id: uuid.UUID,
+    *,
+    status_filter: str | None = None,
+    branch: str | None = None,
+    min_cgpa: float | None = None,
+    skill: str | None = None,
+    q: str | None = None,
+) -> tuple[bytes, str]:
+    """Generate formatted `.xlsx` Excel workbook of applied students for an opportunity."""
+    job = _get_owned_opportunity(db, tpo, opportunity_id)
+    applicants = list_tpo_applicants(
+        db,
+        tpo,
+        opportunity_id,
+        status_filter=status_filter,
+        branch=branch,
+        min_cgpa=min_cgpa,
+        skill=skill,
+        q=q,
+    )
+    applicant_headers = [
+        "Full Name",
+        "Email",
+        "Mobile No.",
+        "Institution",
+        "Branch",
+        "Education",
+        "Graduation Year",
+        "CGPA",
+        "Active Backlogs",
+        "Verified Skills",
+        "Skills",
+        "Status",
+        "TPO Notes",
+        "Applied At (UTC)",
+    ]
+    applicant_rows: list[list[Any]] = [
+        [
+            row.full_name,
+            row.email,
+            row.contact_phone or "",
+            row.institution or "",
+            row.branch or "",
+            row.education_level or "",
+            row.graduation_year if row.graduation_year is not None else "",
+            row.cgpa if row.cgpa is not None else "",
+            row.active_backlogs if row.active_backlogs is not None else "",
+            row.verified_skills_count,
+            ", ".join(row.skills),
+            row.status.replace("_", " ").title(),
+            row.tpo_notes or "",
+            _ensure_utc(row.applied_at).strftime("%Y-%m-%d %H:%M"),
+        ]
+        for row in applicants
+    ]
+
+    shortlisted_or_selected = sum(
+        1 for row in applicants if row.status in {"shortlisted", "interviewing", "selected"}
+    )
+    summary_headers = ["Drive Field", "Details"]
+    summary_rows: list[list[Any]] = [
+        ["Opportunity Title", job.title],
+        ["Company", job.company],
+        ["Institution / Placement Cell", tpo.institution_name],
+        ["Opportunity Type", (job.opportunity_type or "full_time").replace("_", " ").title()],
+        ["Work Mode", (job.remote_type or "onsite").title()],
+        ["Location", job.location],
+        ["Status", (job.opportunity_status or "published").title()],
+        [
+            "Deadline (UTC)",
+            _ensure_utc(job.expires_at).strftime("%Y-%m-%d %H:%M")
+            if job.expires_at
+            else "Open",
+        ],
+        ["Exported Applicants", len(applicants)],
+        ["Shortlisted / Interviewing / Selected", shortlisted_or_selected],
+        ["Generated At (UTC)", datetime.now(UTC).strftime("%Y-%m-%d %H:%M")],
+    ]
+
+    workbook_bytes = build_xlsx_bytes(
+        [
+            ("Applied Students", applicant_headers, applicant_rows),
+            ("Drive Summary", summary_headers, summary_rows),
+        ]
+    )
+    filename = f"applicants_{_safe_export_slug(job)}.xlsx"
+    return workbook_bytes, filename
 
 
 def _notify_student_status_change(

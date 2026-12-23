@@ -253,7 +253,7 @@ export function RoadmapPage() {
                     className={cn(
                       "w-full rounded-xl border p-3.5 text-left transition",
                       selected
-                        ? "border-indigo-600 bg-indigo-50/70"
+                        ? "border-indigo-600 bg-indigo-50/70 dark:border-cyan-400/60 dark:bg-indigo-500/15"
                         : "border-border hover:bg-muted/40"
                     )}
                   >
@@ -338,7 +338,7 @@ export function RoadmapPage() {
                         key={task.id}
                         className={cn(
                           "flex flex-col gap-2 rounded-xl border px-3.5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between",
-                          isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-border"
+                          isChecked ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/10" : "border-border"
                         )}
                       >
                         <label className="flex cursor-pointer items-start gap-3">

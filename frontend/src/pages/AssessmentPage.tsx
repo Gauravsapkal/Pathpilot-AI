@@ -356,9 +356,9 @@ export function AssessmentPage() {
       {feedbackMsg ? (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
           <span>{feedbackMsg}</span>
         </div>
       ) : null}
@@ -366,9 +366,9 @@ export function AssessmentPage() {
       {errorMsg ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       ) : null}
@@ -419,15 +419,15 @@ export function AssessmentPage() {
                       className={cn(
                         "flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected
-                          ? "border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950 shadow-sm"
-                          : "border-border bg-card hover:border-indigo-200 hover:bg-muted/40"
+                          ? "border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950 shadow-sm dark:border-cyan-400/60 dark:bg-indigo-500/20 dark:text-indigo-100"
+                          : "border-border bg-card hover:border-indigo-200 hover:bg-muted/40 dark:hover:border-indigo-400/40"
                       )}
                     >
                       <span>{opt.label}</span>
                       <span
                         className={cn(
                           "h-4 w-4 shrink-0 rounded-full border",
-                          selected ? "border-4 border-indigo-600 bg-white" : "border-input"
+                          selected ? "border-4 border-indigo-600 bg-white dark:border-cyan-400 dark:bg-slate-950" : "border-input"
                         )}
                       />
                     </button>
@@ -457,8 +457,8 @@ export function AssessmentPage() {
                       className={cn(
                         "flex items-start justify-between gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected
-                          ? "border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950 shadow-sm"
-                          : "border-border bg-card hover:border-indigo-200 hover:bg-muted/40"
+                          ? "border-indigo-600 bg-indigo-50/70 font-medium text-indigo-950 shadow-sm dark:border-cyan-400/60 dark:bg-indigo-500/20 dark:text-indigo-100"
+                          : "border-border bg-card hover:border-indigo-200 hover:bg-muted/40 dark:hover:border-indigo-400/40"
                       )}
                     >
                       <span>{opt.label}</span>
@@ -493,7 +493,7 @@ export function AssessmentPage() {
                           "flex flex-col items-center justify-center rounded-xl border py-4 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           selected
                             ? "border-indigo-600 bg-indigo-600 font-bold text-white shadow-sm"
-                            : "border-border bg-card text-foreground hover:border-indigo-300 hover:bg-indigo-50/40"
+                            : "border-border bg-card text-foreground hover:border-indigo-300 hover:bg-indigo-50/40 dark:hover:border-cyan-400/50 dark:hover:bg-indigo-500/15"
                         )}
                       >
                         <span className="font-display text-lg font-extrabold">{value}</span>
@@ -501,7 +501,7 @@ export function AssessmentPage() {
                     );
                   })}
                 </div>
-                <div className="flex justify-between text-xs text-muted-foreground">
+                <div className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground sm:text-xs">
                   <span>1 · Strongly Dislike</span>
                   <span>3 · Neutral</span>
                   <span>5 · Strongly Enjoy</span>
@@ -589,7 +589,7 @@ export function AssessmentPage() {
                       className={cn(
                         "w-full rounded-xl border p-3.5 text-left transition",
                         selected
-                          ? "border-indigo-600 bg-indigo-50/70"
+                          ? "border-indigo-600 bg-indigo-50/70 dark:border-cyan-400/60 dark:bg-indigo-500/15"
                           : "border-border hover:bg-muted/40"
                       )}
                     >

@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import { useScrollLock } from "@/lib/scrollLock";
 import { cn } from "@/lib/utils";
 
 interface ModalProps {
@@ -25,6 +27,8 @@ export function Modal({
 }: ModalProps) {
   const titleId = React.useId();
 
+  useScrollLock(open);
+
   React.useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -33,14 +37,17 @@ export function Modal({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex touch-none items-center justify-center overflow-hidden overscroll-none bg-slate-950/60 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -50,21 +57,24 @@ export function Modal({
     >
       <div
         className={cn(
-          "glass-surface animate-fade-in-up max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border shadow-elevated",
+          "glass-surface animate-fade-in-up flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border shadow-elevated",
           className
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
-          <div className="space-y-1">
-            <h2 id={titleId} className="text-lg font-bold text-foreground">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
+          <div className="min-w-0 space-y-1">
+            <h2 id={titleId} className="text-base font-bold text-foreground sm:text-lg">
               {title}
             </h2>
-            {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+            {description ? (
+              <p className="text-xs text-muted-foreground sm:text-sm">{description}</p>
+            ) : null}
           </div>
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            className="shrink-0"
             aria-label="Close modal"
             onClick={onClose}
           >
@@ -72,14 +82,17 @@ export function Modal({
           </Button>
         </div>
 
-        <div className="px-6 py-5">{children}</div>
+        <div className="sidebar-scroll flex-1 touch-pan-y overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
 
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-6 py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-5 py-3.5 sm:px-6 sm:py-4">
             {footer}
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

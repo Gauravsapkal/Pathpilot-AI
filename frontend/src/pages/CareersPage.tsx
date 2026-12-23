@@ -13,6 +13,7 @@ import * as React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
+import { resolveWorkspaceMode } from "@/lib/workspace";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { EmptyState, ErrorState, LoadingState } from "@/components/shared/States";
 import { Badge } from "@/components/ui/badge";
@@ -111,7 +112,7 @@ export function CareersPage() {
   const recsQuery = useQuery({
     queryKey: ["recommendations-me"],
     queryFn: () => apiRequest<RecommendationRun[]>("/recommendations/me"),
-    enabled: Boolean(user?.is_verified),
+    enabled: Boolean(user?.is_verified && user.role === "student"),
   });
 
   const detailQuery = useQuery({
@@ -183,27 +184,34 @@ export function CareersPage() {
     });
 
   const selectedRec = selectedSlug ? recBySlug.get(selectedSlug) : undefined;
+  const mode = resolveWorkspaceMode(user?.role);
 
   return (
-    <AppShell title="Career Exploration & Recommendations" mode="student">
-      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <AppShell title="Career Exploration & Recommendations" mode={mode}>
+      <div className="flex flex-col gap-3 rounded-2xl border border-indigo-200/70 bg-indigo-50/60 p-4 dark:border-indigo-400/25 dark:bg-indigo-500/15 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="default">12 Curated Careers · v1.0</Badge>
-            {latestRun ? (
+            {user?.role === "student" && latestRun ? (
               <Badge variant="success">
                 Weighted Scoring: 50% Skills · 30% Interests · 20% Education
               </Badge>
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            {user?.is_verified
-              ? "Generate personalized, deterministic recommendations from your profile skills and assessment scores."
-              : "Browse all 12 career paths publicly. Sign in with a verified student account to generate personalized match scores."}
+            {user?.role === "tpo"
+              ? "Reference career taxonomy used to match campus drives with qualified students."
+              : user?.is_verified
+                ? "Generate personalized, deterministic recommendations from your profile skills and assessment scores."
+                : "Browse all 12 career paths publicly. Sign in with a verified student account to generate personalized match scores."}
           </p>
         </div>
 
-        {user?.is_verified ? (
+        {user?.role === "tpo" ? (
+          <Button asChild variant="accent" size="sm">
+            <Link to="/tpo">Back to TPO Portal</Link>
+          </Button>
+        ) : user?.is_verified ? (
           <Button
             type="button"
             variant="accent"
@@ -308,10 +316,10 @@ export function CareersPage() {
                     <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">Overall Weighted Fit</span>
-                        <span className="font-semibold text-indigo-700">{rec.total_score}%</span>
+                        <span className="font-semibold text-indigo-700 dark:text-cyan-300">{rec.total_score}%</span>
                       </div>
                       <Progress value={rec.total_score} label={`${career.title} match`} />
-                      <div className="grid grid-cols-3 gap-1 pt-1 text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-1 text-[11px] text-muted-foreground">
                         <span>Skills: {rec.skill_score}%</span>
                         <span>Interest: {rec.interest_score}%</span>
                         <span>Edu: {rec.education_score}%</span>
@@ -387,25 +395,25 @@ export function CareersPage() {
             </div>
 
             {selectedRec ? (
-              <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5">
-                <p className="font-semibold text-indigo-950">
+              <div className="space-y-2 rounded-xl border border-indigo-200/70 bg-indigo-50/60 p-3.5 dark:border-indigo-400/25 dark:bg-indigo-500/15">
+                <p className="font-semibold text-indigo-950 dark:text-indigo-100">
                   Explainable Match Breakdown ({selectedRec.total_score}%)
                 </p>
-                <ul className="space-y-1 text-xs text-indigo-900">
+                <ul className="space-y-1 text-xs text-indigo-900 dark:text-indigo-200">
                   {selectedRec.explanation.map((line) => (
                     <li key={line}>• {line}</li>
                   ))}
                 </ul>
                 {selectedRec.missing_skills.length > 0 ? (
-                  <p className="pt-1 text-xs text-amber-900">
+                  <p className="pt-1 text-xs text-amber-900 dark:text-amber-200">
                     <strong>Missing Skills:</strong>{" "}
                     {selectedRec.missing_skills.map((m) => m.name).join(", ")}
                   </p>
                 ) : null}
 
                 {latestRun ? (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-indigo-200/70 pt-2">
-                    <span className="text-xs font-medium text-indigo-950">Rate this match:</span>
+                  <div className="flex flex-wrap items-center gap-2 border-t border-indigo-200/70 pt-2 dark:border-indigo-400/25">
+                    <span className="text-xs font-medium text-indigo-950 dark:text-indigo-100">Rate this match:</span>
                     {[1, 2, 3, 4, 5].map((rating) => (
                       <button
                         key={rating}
@@ -418,7 +426,7 @@ export function CareersPage() {
                             rating,
                           })
                         }
-                        className="inline-flex items-center gap-0.5 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                        className="inline-flex items-center gap-0.5 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-400/30 dark:bg-slate-900/70 dark:text-cyan-300 dark:hover:bg-indigo-500/25"
                       >
                         <Star className="h-3 w-3" aria-hidden="true" />
                         {rating}

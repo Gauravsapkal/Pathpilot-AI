@@ -1,5 +1,7 @@
 import {
   Bell,
+  Briefcase,
+  Building2,
   ChevronDown,
   Compass,
   LayoutDashboard,
@@ -37,10 +39,10 @@ export function NotificationMenu() {
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("pointerdown", onDocClick);
     window.addEventListener("keydown", onEsc);
     return () => {
-      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("pointerdown", onDocClick);
       window.removeEventListener("keydown", onEsc);
     };
   }, [open]);
@@ -68,7 +70,7 @@ export function NotificationMenu() {
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-popover p-2 shadow-elevated"
+          className="fixed inset-x-3 top-[4.25rem] z-[80] max-h-[75dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-2 shadow-elevated sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80"
         >
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <div className="flex items-center gap-2">
@@ -110,7 +112,7 @@ export function NotificationMenu() {
                   onClick={() => setOpen(false)}
                   className={cn(
                     "block rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-muted/70",
-                    item.unread ? "bg-indigo-50/50" : ""
+                    item.unread ? "bg-indigo-50/50 dark:bg-indigo-500/15" : ""
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -146,10 +148,10 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("pointerdown", onDocClick);
     window.addEventListener("keydown", onEsc);
     return () => {
-      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("pointerdown", onDocClick);
       window.removeEventListener("keydown", onEsc);
     };
   }, [open]);
@@ -191,7 +193,7 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-40 mt-2 w-60 rounded-2xl border border-border bg-popover p-1.5 shadow-elevated"
+          className="fixed right-3 top-[4.25rem] z-[80] max-h-[75dvh] w-60 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1.5 shadow-elevated sm:absolute sm:right-0 sm:top-auto sm:mt-2"
         >
           <div className="border-b border-border px-3 py-2">
             <p className="truncate text-xs font-semibold text-foreground">{displayEmail}</p>
@@ -203,15 +205,35 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
             {user ? (
               <>
                 {isTpo ? (
-                  <Link
-                    to="/tpo"
-                    role="menuitem"
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
-                  >
-                    <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    TPO Placement Portal
-                  </Link>
+                  <>
+                    <Link
+                      to="/tpo"
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                    >
+                      <LayoutDashboard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      TPO Placement Portal
+                    </Link>
+                    <Link
+                      to="/tpo?tab=opportunities"
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                    >
+                      <Briefcase className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      Manage Campus Drives
+                    </Link>
+                    <Link
+                      to="/tpo?tab=profile"
+                      role="menuitem"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted/70"
+                    >
+                      <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      Institution Profile
+                    </Link>
+                  </>
                 ) : (
                   <>
                     <Link
@@ -266,7 +288,7 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
                 type="button"
                 role="menuitem"
                 onClick={() => void handleSignOut()}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/15"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 Sign Out
@@ -276,7 +298,7 @@ export function ProfileMenu({ mode = "student" }: { mode?: "student" | "tpo" | "
                 to="/login"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50 dark:text-cyan-300 dark:hover:bg-indigo-500/15"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 Sign In

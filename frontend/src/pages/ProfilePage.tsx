@@ -64,6 +64,10 @@ export interface StudentProfileData {
     work_modes: Array<"remote" | "hybrid" | "onsite">;
     preferred_locations: string[];
     weekly_study_hours: number;
+    cgpa?: number | null;
+    percentage?: number | null;
+    active_backlogs?: number | null;
+    contact_phone?: string | null;
   };
   completion_pct: number;
   portfolio_slug?: string | null;
@@ -83,6 +87,7 @@ export function ProfilePage() {
   const [branch, setBranch] = React.useState("");
   const [graduationYear, setGraduationYear] = React.useState("");
   const [location, setLocation] = React.useState("");
+  const [contactPhone, setContactPhone] = React.useState("");
   const [interestsText, setInterestsText] = React.useState("");
   const [targetRolesText, setTargetRolesText] = React.useState("");
   const [weeklyHours, setWeeklyHours] = React.useState("10");
@@ -112,6 +117,7 @@ export function ProfilePage() {
     setBranch(p.branch ?? "");
     setGraduationYear(p.graduation_year ? String(p.graduation_year) : "");
     setLocation(p.location ?? "");
+    setContactPhone(p.career_preferences.contact_phone ?? "");
     setInterestsText(p.interests.join(", "));
     setTargetRolesText(p.career_preferences.target_roles.join(", "));
     setWeeklyHours(String(p.career_preferences.weekly_study_hours || 10));
@@ -152,6 +158,10 @@ export function ProfilePage() {
             work_modes: ["remote", "hybrid"],
             preferred_locations: location.trim() ? [location.trim()] : [],
             weekly_study_hours: Math.max(1, Math.min(60, Number(weeklyHours) || 10)),
+            cgpa: profileQuery.data?.data.career_preferences?.cgpa ?? null,
+            percentage: profileQuery.data?.data.career_preferences?.percentage ?? null,
+            active_backlogs: profileQuery.data?.data.career_preferences?.active_backlogs ?? null,
+            contact_phone: contactPhone.trim() || null,
           },
         }),
       }),
@@ -287,15 +297,15 @@ export function ProfilePage() {
       {savedBanner ? (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
         >
-          <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
           Profile saved to PostgreSQL ({profile.completion_pct}% complete).
         </div>
       ) : null}
 
       {saveMutation.isError ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
           {saveMutation.error instanceof ApiError
             ? saveMutation.error.message
             : "Could not save profile."}
@@ -381,6 +391,17 @@ export function ProfilePage() {
                 placeholder="Pune, India"
               />
             </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="prof-phone">Mobile number (shared on campus placement drives)</Label>
+              <Input
+                id="prof-phone"
+                type="tel"
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+              />
+            </div>
           </CardContent>
         </Card>
 
@@ -425,7 +446,7 @@ export function ProfilePage() {
                 return (
                   <span
                     key={skill.name}
-                    className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
+                    className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
                   >
                     <span>
                       {skill.name} · <strong className="capitalize">{skill.proficiency}</strong>
@@ -577,12 +598,12 @@ export function ProfilePage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {slugBanner ? (
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
               {slugBanner}
             </p>
           ) : null}
           {slugMutation.isError ? (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
               {slugMutation.error instanceof ApiError
                 ? slugMutation.error.message
                 : "Could not save portfolio slug."}
@@ -628,11 +649,10 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-xs">
               <Link
                 to={`/portfolio/${profile.portfolio_slug}`}
-                target="_blank"
-                className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:underline"
+                className="inline-flex min-w-0 items-center gap-1.5 break-all font-semibold text-indigo-600 hover:underline dark:text-cyan-300"
               >
                 /portfolio/{profile.portfolio_slug}
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </Link>
               <Button
                 type="button"
@@ -662,22 +682,25 @@ export function ProfilePage() {
         </CardHeader>
         <CardContent className="space-y-3">
           {(oauthConnsQuery.data?.data ?? []).length > 0 ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="space-y-2.5">
               {(oauthConnsQuery.data?.data ?? []).map((conn) => (
                 <div
                   key={conn.provider}
-                  className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs"
+                  className="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/30 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <Badge variant="success" className="capitalize">
-                    {conn.provider} Connected
-                  </Badge>
-                  <span className="text-muted-foreground">
-                    {conn.provider_username || conn.email}
-                  </span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <Badge variant="success" className="shrink-0 whitespace-nowrap capitalize">
+                      {conn.provider} Connected
+                    </Badge>
+                    <span className="min-w-0 break-all font-medium text-foreground/85 sm:truncate">
+                      {conn.provider_username || conn.email}
+                    </span>
+                  </div>
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
+                    className="w-full shrink-0 sm:w-auto"
                     disabled={disconnectOAuthMutation.isPending}
                     onClick={() => disconnectOAuthMutation.mutate(conn.provider)}
                   >

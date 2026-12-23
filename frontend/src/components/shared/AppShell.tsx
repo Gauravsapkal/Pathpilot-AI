@@ -1,17 +1,22 @@
 import * as React from "react";
 
 import { Header } from "@/components/shared/Header";
+import { MobileBottomNav } from "@/components/shared/MobileBottomNav";
 import { Sidebar } from "@/components/shared/Sidebar";
+import { useAuth } from "@/lib/auth";
+import { resolveWorkspaceMode, type WorkspaceMode } from "@/lib/workspace";
 
 const SIDEBAR_STORAGE_KEY = "pathpilot.sidebar.hidden";
 
 interface AppShellProps {
   title: string;
-  mode?: "student" | "tpo" | "admin";
+  mode?: WorkspaceMode;
   children: React.ReactNode;
 }
 
-export function AppShell({ title, mode = "student", children }: AppShellProps) {
+export function AppShell({ title, mode, children }: AppShellProps) {
+  const { user } = useAuth();
+  const effectiveMode = mode ?? resolveWorkspaceMode(user?.role);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [desktopHidden, setDesktopHidden] = React.useState<boolean>(() => {
     try {
@@ -66,7 +71,7 @@ export function AppShell({ title, mode = "student", children }: AppShellProps) {
       </a>
 
       <Sidebar
-        mode={mode}
+        mode={effectiveMode}
         mobileOpen={mobileOpen}
         desktopHidden={desktopHidden}
         onToggleDesktop={toggleDesktopSidebar}
@@ -76,17 +81,22 @@ export function AppShell({ title, mode = "student", children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header
           title={title}
-          mode={mode}
+          mode={effectiveMode}
           sidebarHidden={desktopHidden}
           onToggleSidebar={toggleDesktopSidebar}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
         <main
           id="main-content"
-          className="animate-fade-in-up mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6 lg:p-8"
+          className={
+            user
+              ? "animate-fade-in-up mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-4 pb-24 min-[360px]:px-4 sm:space-y-6 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8"
+              : "animate-fade-in-up mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 py-4 min-[360px]:px-4 sm:space-y-6 sm:p-6 lg:p-8"
+          }
         >
           {children}
         </main>
+        <MobileBottomNav mode={effectiveMode} />
       </div>
     </div>
   );

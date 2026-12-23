@@ -34,6 +34,22 @@ export function OAuthButtons({ linkAccount = false }: { linkAccount?: boolean })
         `/auth/oauth/${provider}?${qs.toString()}`,
         { skipAuthRefresh: !linkAccount }
       );
+      const isAndroidWebView = Boolean(
+        (window as Window & { PathPilotNativeBridge?: unknown }).PathPilotNativeBridge
+      );
+      if (isAndroidWebView && provider === "google") {
+        // Returning from Chrome Custom Tabs after cancel does not reload the SPA,
+        // so clear the button spinner once focus returns or after handoff starts.
+        const resetLoading = () => setLoadingProvider(null);
+        const onVisibilityChange = () => {
+          if (document.visibilityState === "visible") {
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+            resetLoading();
+          }
+        };
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        window.setTimeout(resetLoading, 1800);
+      }
       window.location.href = res.data.authorize_url;
     } catch (err) {
       setOauthError(
@@ -78,7 +94,7 @@ export function OAuthButtons({ linkAccount = false }: { linkAccount?: boolean })
           }
         >
           <span
-            className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700"
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/25 dark:text-cyan-200"
             aria-hidden="true"
           >
             G
@@ -87,7 +103,7 @@ export function OAuthButtons({ linkAccount = false }: { linkAccount?: boolean })
         </Button>
       </div>
       {oauthError ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
           {oauthError}
         </p>
       ) : null}

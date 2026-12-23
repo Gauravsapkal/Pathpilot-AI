@@ -62,6 +62,7 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
   const [branch, setBranch] = React.useState("");
   const [graduationYear, setGraduationYear] = React.useState("");
   const [location, setLocation] = React.useState("");
+  const [contactPhone, setContactPhone] = React.useState("");
   const [skillsText, setSkillsText] = React.useState("");
 
   const [applyBasic, setApplyBasic] = React.useState(true);
@@ -79,6 +80,7 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
     setBranch(data.branch ?? "");
     setGraduationYear(data.graduation_year ? String(data.graduation_year) : "");
     setLocation(data.location ?? "");
+    setContactPhone(data.phone ?? "");
     setSkillsText((data.skills ?? []).map((s) => s.name).join(", "));
   }, []);
 
@@ -134,6 +136,7 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
           branch: branch.trim() || null,
           graduation_year: gradNum && gradNum >= 2000 && gradNum <= 2040 ? gradNum : null,
           location: location.trim() || null,
+          contact_phone: contactPhone.trim() || null,
           skills: parsedSkills,
           interests: extracted?.interests ?? [],
           projects: extracted?.projects ?? [],
@@ -309,6 +312,16 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
                   onChange={(e) => setBranch(e.target.value)}
                 />
               </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="af-phone">Mobile Number</Label>
+                <Input
+                  id="af-phone"
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                />
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -375,7 +388,7 @@ export function ResumeAutofillModal({ open, onClose, initialData = null, onAppli
             </div>
 
             {applyMutation.isError ? (
-              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
                 {applyMutation.error instanceof ApiError
                   ? applyMutation.error.message
                   : "Failed to apply autofill fields."}

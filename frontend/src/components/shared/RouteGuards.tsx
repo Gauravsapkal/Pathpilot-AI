@@ -34,7 +34,7 @@ export function RequireVerified({ children }: { children: React.ReactNode }) {
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-12">
         <Card className="shadow-elevated">
           <CardHeader>
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-cyan-300">
               <MailCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle className="font-display text-xl">Email Verification Required</CardTitle>
@@ -72,9 +72,9 @@ export function RequireRole({
   if (!user || !allowedRoles.includes(user.role)) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-12">
-        <Card className="border-red-200 shadow-soft">
+        <Card className="border-red-200 shadow-soft dark:border-red-500/30">
           <CardHeader>
-            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-700">
+            <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-700 dark:bg-red-500/20 dark:text-red-300">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
             </div>
             <CardTitle className="font-display text-xl">403 — Access Restricted</CardTitle>

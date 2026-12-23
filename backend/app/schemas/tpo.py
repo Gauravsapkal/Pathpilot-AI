@@ -433,6 +433,7 @@ class TPOApplicantItem(BaseModel):
     user_id: uuid.UUID
     full_name: str
     email: EmailStr
+    contact_phone: str | None = None
     institution: str | None = None
     branch: str | None = None
     graduation_year: int | None = None

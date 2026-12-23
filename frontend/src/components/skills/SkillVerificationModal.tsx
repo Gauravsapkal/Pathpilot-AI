@@ -146,12 +146,12 @@ export function SkillVerificationModal({ skillSlug, onClose, onVerified }: Props
           onRetry={() => void quizQuery.refetch()}
         />
       ) : result ? (
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+        <div className="space-y-4">
           <div
             className={`rounded-2xl border p-4 ${
               result.passed
-                ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                : "border-amber-200 bg-amber-50 text-amber-950"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
+                : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -220,7 +220,7 @@ export function SkillVerificationModal({ skillSlug, onClose, onVerified }: Props
           </div>
         </div>
       ) : (
-        <div className="max-h-[75vh] space-y-4 overflow-y-auto pr-1">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/30 px-3.5 py-2 text-xs">
             <span className="font-medium text-foreground">
               Answered {answeredCount} of {quiz.questions.length}

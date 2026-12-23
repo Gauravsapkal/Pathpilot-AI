@@ -4,14 +4,18 @@ import {
   Bot,
   Briefcase,
   Building2,
+  CheckCircle2,
   Database,
   Layers,
+  Phone,
   Plus,
   RefreshCw,
   Shield,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import * as React from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { AppShell } from "@/components/shared/AppShell";
 import { CareerDemandBarChart } from "@/components/shared/Charts";
@@ -22,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -150,10 +155,50 @@ interface AuditLogEntry {
   created_at: string;
 }
 
+const PERSONAL_WEBMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "yahoo.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+]);
+
+function isPersonalWebmail(email: string): boolean {
+  const domain = email.split("@")[1]?.trim().toLowerCase() ?? "";
+  return PERSONAL_WEBMAIL_DOMAINS.has(domain);
+}
+
+const VALID_ADMIN_TABS = new Set(["overview", "tpos", "users", "catalog", "providers", "audit"]);
+
 export function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = React.useState("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = VALID_ADMIN_TABS.has(searchParams.get("tab") ?? "")
+    ? (searchParams.get("tab") as string)
+    : "overview";
+  const [activeTab, setActiveTabState] = React.useState(initialTab);
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
+
+  React.useEffect(() => {
+    const nextTab = searchParams.get("tab");
+    if (nextTab && VALID_ADMIN_TABS.has(nextTab)) {
+      setActiveTabState(nextTab);
+    }
+  }, [searchParams]);
+
+  const setActiveTab = (nextTab: string) => {
+    setActiveTabState(nextTab);
+    setSearchParams(nextTab === "overview" ? {} : { tab: nextTab });
+  };
+
+  const [reasonModalTarget, setReasonModalTarget] = React.useState<{
+    tpo: AdminTpoItem;
+    action: "rejected" | "suspended";
+  } | null>(null);
+  const [decisionReason, setDecisionReason] = React.useState("");
 
   const [skillName, setSkillName] = React.useState("");
   const [resourceTitle, setResourceTitle] = React.useState("");
@@ -486,17 +531,19 @@ export function AdminDashboardPage() {
 
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <CardTitle className="flex items-center gap-2">
-                      <Activity className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                      <Activity className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
                       Career Recommendation &amp; Roadmap Demand
                     </CardTitle>
                     <CardDescription>
                       Live counts derived from PostgreSQL recommendation items and student roadmaps
                     </CardDescription>
                   </div>
-                  <Badge variant="success">Live Database</Badge>
+                  <Badge variant="success" className="shrink-0 whitespace-nowrap">
+                    Live Database
+                  </Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -516,9 +563,11 @@ export function AdminDashboardPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>User Account &amp; Role Management</CardTitle>
-                <Badge variant="success">Live PostgreSQL RBAC</Badge>
+                <Badge variant="success" className="shrink-0 whitespace-nowrap">
+                  Live PostgreSQL RBAC
+                </Badge>
               </div>
               <CardDescription>
                 Server-side RBAC. Only Super Administrators can promote or demote between{" "}
@@ -530,57 +579,100 @@ export function AdminDashboardPage() {
               {usersQuery.isPending ? (
                 <LoadingState rows={4} />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Verified</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <>
+                  <div className="space-y-3 md:hidden">
                     {users.map((u) => (
-                      <TableRow key={u.id}>
-                        <TableCell className="font-medium">{u.email}</TableCell>
-                        <TableCell>
+                      <div
+                        key={u.id}
+                        className="rounded-xl border border-border/80 bg-card/70 p-3.5 space-y-2.5"
+                      >
+                        <p className="break-all text-sm font-semibold text-foreground">{u.email}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant={u.role === "student" ? "secondary" : "purple"}>
                             {u.role}
                           </Badge>
-                        </TableCell>
-                        <TableCell>
                           <Badge variant={u.is_verified ? "success" : "warning"}>
                             {u.is_verified ? "Verified" : "Pending"}
                           </Badge>
-                        </TableCell>
-                        <TableCell>{u.is_active ? "Active" : "Inactive"}</TableCell>
-                        <TableCell>
-                          {currentUser?.role === "super_admin" &&
-                          u.id !== currentUser.id &&
-                          u.role !== "super_admin" ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={roleMutation.isPending}
-                              onClick={() =>
-                                roleMutation.mutate({
-                                  userId: u.id,
-                                  role: u.role === "student" ? "admin" : "student",
-                                })
-                              }
-                            >
-                              {u.role === "student" ? "Promote to Admin" : "Set Student"}
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
+                          <Badge variant="outline">{u.is_active ? "Active" : "Inactive"}</Badge>
+                        </div>
+                        {currentUser?.role === "super_admin" &&
+                        u.id !== currentUser.id &&
+                        u.role !== "super_admin" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="w-full"
+                            disabled={roleMutation.isPending}
+                            onClick={() =>
+                              roleMutation.mutate({
+                                userId: u.id,
+                                role: u.role === "student" ? "admin" : "student",
+                              })
+                            }
+                          >
+                            {u.role === "student" ? "Promote to Admin" : "Set Student"}
+                          </Button>
+                        ) : null}
+                      </div>
                     ))}
-                  </TableBody>
-                </Table>
+                  </div>
+
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Email</TableHead>
+                          <TableHead>Role</TableHead>
+                          <TableHead>Verified</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {users.map((u) => (
+                          <TableRow key={u.id}>
+                            <TableCell className="font-medium">{u.email}</TableCell>
+                            <TableCell>
+                              <Badge variant={u.role === "student" ? "secondary" : "purple"}>
+                                {u.role}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={u.is_verified ? "success" : "warning"}>
+                                {u.is_verified ? "Verified" : "Pending"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{u.is_active ? "Active" : "Inactive"}</TableCell>
+                            <TableCell>
+                              {currentUser?.role === "super_admin" &&
+                              u.id !== currentUser.id &&
+                              u.role !== "super_admin" ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={roleMutation.isPending}
+                                  onClick={() =>
+                                    roleMutation.mutate({
+                                      userId: u.id,
+                                      role: u.role === "student" ? "admin" : "student",
+                                    })
+                                  }
+                                >
+                                  {u.role === "student" ? "Promote to Admin" : "Set Student"}
+                                </Button>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">—</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -974,15 +1066,33 @@ export function AdminDashboardPage() {
       {activeTab === "tpos" ? (
         <div className="space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-                Institutional TPO Approval Queue
-              </CardTitle>
-              <CardDescription>
-                Verify and approve Training &amp; Placement Officers before they publish campus
-                opportunities
-              </CardDescription>
+            <CardHeader className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
+                    Institutional TPO Approval Queue
+                  </CardTitle>
+                  <CardDescription>
+                    Verify and approve Training &amp; Placement Officers before they publish campus
+                    opportunities
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="shrink-0">
+                  Audited Workflow
+                </Badge>
+              </div>
+              <div className="rounded-xl border border-blue-200/70 bg-blue-50/55 p-3 text-xs text-slate-700 dark:border-cyan-400/25 dark:bg-blue-500/10 dark:text-slate-200">
+                <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
+                  <ShieldCheck className="h-4 w-4 text-indigo-600 dark:text-cyan-300" aria-hidden="true" />
+                  Pre-Approval Verification Checklist
+                </p>
+                <ul className="list-disc space-y-1 pl-4">
+                  <li>Confirm official institutional domain (or verify via the college placement directory &amp; phone below for free email domains).</li>
+                  <li>Verify <strong>Email Verified</strong> is green before clicking <strong>Approve</strong>; record reasons on Reject/Suspend for <code>audit_logs</code>.</li>
+                  <li>For vetted colleges, invite officers directly via <strong>Invite Pre-Approved Institutional TPO</strong> below.</li>
+                </ul>
+              </div>
             </CardHeader>
             <CardContent>
               {tpos.length === 0 ? (
@@ -992,50 +1102,51 @@ export function AdminDashboardPage() {
                   description="Institutional TPO requests and invited officers will appear here."
                 />
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Officer</TableHead>
-                      <TableHead>Institution</TableHead>
-                      <TableHead>Email Verified</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tpos.map((tpo) => (
-                      <TableRow key={tpo.id}>
-                        <TableCell>
-                          <p className="font-medium text-foreground">{tpo.full_name}</p>
-                          <p className="text-xs text-muted-foreground">{tpo.official_email}</p>
-                        </TableCell>
-                        <TableCell>
-                          <p className="font-medium">{tpo.institution_name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {tpo.designation} · {tpo.department}
+                <>
+                  <div className="space-y-3 md:hidden">
+                    {tpos.map((tpo) => {
+                      const personalEmail = isPersonalWebmail(tpo.official_email);
+                      return (
+                        <div
+                          key={tpo.id}
+                          className="space-y-2.5 rounded-xl border border-border/80 bg-card/70 p-3.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-foreground">{tpo.full_name}</p>
+                              <p className="break-all text-xs text-muted-foreground">
+                                {tpo.official_email}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={
+                                tpo.approval_status === "approved"
+                                  ? "success"
+                                  : tpo.approval_status === "pending"
+                                    ? "demo"
+                                    : "danger"
+                              }
+                              className="capitalize"
+                            >
+                              {tpo.approval_status}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-foreground">
+                            {tpo.institution_name} · {tpo.designation} ({tpo.department})
                           </p>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={tpo.is_verified ? "success" : "secondary"}>
-                            {tpo.is_verified ? "Verified" : "Pending"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              tpo.approval_status === "approved"
-                                ? "success"
-                                : tpo.approval_status === "pending"
-                                  ? "demo"
-                                  : "danger"
-                            }
-                            className="capitalize"
-                          >
-                            {tpo.approval_status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex flex-wrap justify-end gap-1.5">
+                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>{tpo.contact_number}</span>
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant={tpo.is_verified ? "success" : "secondary"}>
+                              {tpo.is_verified ? "Email Verified" : "Email Pending"}
+                            </Badge>
+                            <Badge variant={personalEmail ? "warning" : "default"}>
+                              {personalEmail ? "Personal Email — Verify Phone" : "Institutional Domain"}
+                            </Badge>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             {tpo.approval_status !== "approved" ? (
                               <Button
                                 size="sm"
@@ -1048,6 +1159,7 @@ export function AdminDashboardPage() {
                                   })
                                 }
                               >
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                 Approve
                               </Button>
                             ) : null}
@@ -1056,13 +1168,10 @@ export function AdminDashboardPage() {
                                 size="sm"
                                 variant="outline"
                                 disabled={tpoApprovalMutation.isPending}
-                                onClick={() =>
-                                  tpoApprovalMutation.mutate({
-                                    tpoId: tpo.id,
-                                    approvalStatus: "rejected",
-                                    rejectionReason: "Institutional verification declined by admin",
-                                  })
-                                }
+                                onClick={() => {
+                                  setDecisionReason("Institutional verification declined by admin");
+                                  setReasonModalTarget({ tpo, action: "rejected" });
+                                }}
                               >
                                 Reject
                               </Button>
@@ -1072,26 +1181,183 @@ export function AdminDashboardPage() {
                                 size="sm"
                                 variant="outline"
                                 disabled={tpoApprovalMutation.isPending}
-                                onClick={() =>
-                                  tpoApprovalMutation.mutate({
-                                    tpoId: tpo.id,
-                                    approvalStatus: "suspended",
-                                    rejectionReason: "Suspended by platform administrator",
-                                  })
-                                }
+                                onClick={() => {
+                                  setDecisionReason("Suspended by platform administrator");
+                                  setReasonModalTarget({ tpo, action: "suspended" });
+                                }}
                               >
                                 Suspend
                               </Button>
                             ) : null}
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Officer &amp; Domain</TableHead>
+                          <TableHead>Institution &amp; Phone</TableHead>
+                          <TableHead>Email Verified</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {tpos.map((tpo) => {
+                          const personalEmail = isPersonalWebmail(tpo.official_email);
+                          return (
+                            <TableRow key={tpo.id}>
+                              <TableCell>
+                                <p className="font-medium text-foreground">{tpo.full_name}</p>
+                                <p className="text-xs text-muted-foreground">{tpo.official_email}</p>
+                                <Badge
+                                  variant={personalEmail ? "warning" : "default"}
+                                  className="mt-1 text-[10px]"
+                                >
+                                  {personalEmail ? "Personal Email — Verify Phone" : "Institutional Domain"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <p className="font-medium">{tpo.institution_name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {tpo.designation} · {tpo.department}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                  Tel: {tpo.contact_number}
+                                </p>
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={tpo.is_verified ? "success" : "secondary"}>
+                                  {tpo.is_verified ? "Verified" : "Pending"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant={
+                                    tpo.approval_status === "approved"
+                                      ? "success"
+                                      : tpo.approval_status === "pending"
+                                        ? "demo"
+                                        : "danger"
+                                  }
+                                  className="capitalize"
+                                >
+                                  {tpo.approval_status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <div className="flex flex-wrap justify-end gap-1.5">
+                                  {tpo.approval_status !== "approved" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="accent"
+                                      disabled={tpoApprovalMutation.isPending}
+                                      onClick={() =>
+                                        tpoApprovalMutation.mutate({
+                                          tpoId: tpo.id,
+                                          approvalStatus: "approved",
+                                        })
+                                      }
+                                    >
+                                      Approve
+                                    </Button>
+                                  ) : null}
+                                  {tpo.approval_status === "pending" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={tpoApprovalMutation.isPending}
+                                      onClick={() => {
+                                        setDecisionReason("Institutional verification declined by admin");
+                                        setReasonModalTarget({ tpo, action: "rejected" });
+                                      }}
+                                    >
+                                      Reject
+                                    </Button>
+                                  ) : null}
+                                  {tpo.approval_status === "approved" ? (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={tpoApprovalMutation.isPending}
+                                      onClick={() => {
+                                        setDecisionReason("Suspended by platform administrator");
+                                        setReasonModalTarget({ tpo, action: "suspended" });
+                                      }}
+                                    >
+                                      Suspend
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
+
+          <Modal
+            open={Boolean(reasonModalTarget)}
+            onClose={() => setReasonModalTarget(null)}
+            title={
+              reasonModalTarget?.action === "rejected"
+                ? "Reject TPO Registration"
+                : "Suspend Approved TPO"
+            }
+            description={
+              reasonModalTarget
+                ? `Recorded in audit_logs for ${reasonModalTarget.tpo.full_name} (${reasonModalTarget.tpo.official_email})`
+                : undefined
+            }
+            footer={
+              <>
+                <Button type="button" variant="outline" onClick={() => setReasonModalTarget(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={tpoApprovalMutation.isPending || !decisionReason.trim()}
+                  onClick={() => {
+                    if (!reasonModalTarget) return;
+                    tpoApprovalMutation.mutate(
+                      {
+                        tpoId: reasonModalTarget.tpo.id,
+                        approvalStatus: reasonModalTarget.action,
+                        rejectionReason: decisionReason.trim(),
+                      },
+                      { onSuccess: () => setReasonModalTarget(null) }
+                    );
+                  }}
+                >
+                  {tpoApprovalMutation.isPending
+                    ? "Saving..."
+                    : reasonModalTarget?.action === "rejected"
+                      ? "Confirm Reject"
+                      : "Confirm Suspend"}
+                </Button>
+              </>
+            }
+          >
+            <div className="space-y-2">
+              <Label htmlFor="tpo-audit-reason">Audit &amp; Notification Reason</Label>
+              <Input
+                id="tpo-audit-reason"
+                value={decisionReason}
+                onChange={(e) => setDecisionReason(e.target.value)}
+                placeholder="Reason for rejecting or suspending this TPO account..."
+              />
+            </div>
+          </Modal>
 
           <Card>
             <CardHeader>
@@ -1102,7 +1368,7 @@ export function AdminDashboardPage() {
             </CardHeader>
             <CardContent>
               {inviteTpoMutation.isError ? (
-                <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900">
+                <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-900 dark:border dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200">
                   {inviteTpoMutation.error instanceof ApiError
                     ? inviteTpoMutation.error.message
                     : "Could not invite TPO account."}

@@ -1,6 +1,4 @@
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -9,12 +7,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-interface SkillSeriesPoint {
-  week: string;
-  readiness: number;
-  hours: number;
-}
 
 interface CareerDemandPoint {
   career: string;
@@ -37,49 +29,14 @@ const TOOLTIP_STYLE = {
   fontSize: "12px",
 };
 
-export function SkillProgressAreaChart({ data }: { data: SkillSeriesPoint[] }) {
-  return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
-          <defs>
-            <linearGradient id="pathpilotIndigoFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#2563EB" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="#06B6D4" stopOpacity={0.03} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
-          <XAxis dataKey="week" tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
-          <YAxis
-            domain={[0, 100]}
-            tick={{ fill: "#64748B", fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip contentStyle={TOOLTIP_STYLE} />
-          <Area
-            type="monotone"
-            dataKey="readiness"
-            name="Readiness %"
-            stroke="#2563EB"
-            strokeWidth={2.5}
-            fillOpacity={1}
-            fill="url(#pathpilotIndigoFill)"
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
 export function CareerDemandBarChart({ data }: { data: CareerDemandPoint[] }) {
   return (
-    <div className="h-64 w-full">
+    <div className="h-56 w-full sm:h-64">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: -14, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 10, right: 8, left: -14, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
-          <XAxis dataKey="career" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="career" interval="preserveStartEnd" tick={{ fill: "#94A3B8", fontSize: 10 }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={TOOLTIP_STYLE} />
           <Bar dataKey="students" name="Students (Demo)" fill="#3B82F6" radius={[8, 8, 0, 0]} />
         </BarChart>
@@ -90,12 +47,12 @@ export function CareerDemandBarChart({ data }: { data: CareerDemandPoint[] }) {
 
 export function TpoPerformanceBarChart({ data }: { data: TpoPerformanceChartPoint[] }) {
   return (
-    <div className="h-64 w-full">
+    <div className="h-56 w-full sm:h-64">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: -14, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 10, right: 8, left: -14, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
-          <XAxis dataKey="label" tick={{ fill: "#64748B", fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis allowDecimals={false} tick={{ fill: "#64748B", fontSize: 12 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="label" interval="preserveStartEnd" tick={{ fill: "#94A3B8", fontSize: 10 }} axisLine={false} tickLine={false} />
+          <YAxis allowDecimals={false} tick={{ fill: "#94A3B8", fontSize: 11 }} axisLine={false} tickLine={false} />
           <Tooltip contentStyle={TOOLTIP_STYLE} />
           <Bar dataKey="views" name="Views" fill="#2563EB" radius={[6, 6, 0, 0]} />
           <Bar dataKey="externalClicks" name="Apply Clicks" fill="#06B6D4" radius={[6, 6, 0, 0]} />

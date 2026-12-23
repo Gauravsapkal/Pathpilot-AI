@@ -237,6 +237,12 @@ def apply_resume_autofill(
         if payload.location and (replace_mode or not profile.location):
             profile.location = payload.location.strip()
             updated_sections.append("location")
+        if payload.contact_phone and payload.contact_phone.strip():
+            prefs = dict(profile.career_preferences or {})
+            if replace_mode or not prefs.get("contact_phone"):
+                prefs["contact_phone"] = payload.contact_phone.strip()[:32]
+                profile.career_preferences = prefs
+                updated_sections.append("contact_phone")
         if payload.interests:
             if replace_mode:
                 profile.interests = [i.strip() for i in payload.interests if i.strip()][:25]
